@@ -27,6 +27,12 @@ import {
 } from './exam-session.js';
 import { handleMiniAppLocalRequest, syncMiniAppBackgroundTask } from './vux-miniapp-local.js';
 import {
+  encodeShareExamPackage,
+  decodeShareExamPackage,
+  encodeResultReceipt,
+  sha256HexShare
+} from './share-codec.js';
+import {
   initAuthUI,
   showAuthScreen,
   hideAuthScreen,
@@ -35,6 +41,8 @@ import {
   getMiniAppServerUrl,
   getRuntimeServerUrl,
   setRuntimeMode,
+  setRuntimeServerUrl,
+  normalizeServerUrl,
   getSavedWebRuntimePreference,
   isStaticWebHost,
   getStoredAuthToken,
@@ -111,7 +119,13 @@ const state = {
   pendingModalExam: null,
   pendingModalDraft: null,
   pendingTestExam: null,
-  pendingTestDraft: null
+  pendingTestDraft: null,
+  pendingSharedToken: '',
+  pendingSharedExamPreview: null,
+  pendingLaunchExamId: '',
+  preferredAuthRole: 'student',
+  lastSharePackageLink: '',
+  lastShareServerLink: ''
 };
 
 let teacherCtrl = null;
@@ -350,7 +364,229 @@ function applyRoleUI() {
   }
 }
 
-async function checkAuthAndBoot() {
+async function copyTextToClipboard(text, successMsg) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    showToast(successMsg, 'success');
+  } catch {
+    showToast('Không tự sao chép được — hãy bôi đen và sao chép thủ công.', 'error');
+  }
+}
+
+async function openShareExamModal(examId) {
+  const exam = (state.exams || []).find((e) => e.id === examId);
+  if (!exam) return showToast('Không tìm thấy đề thi để chia sẻ.', 'error');
+
+  const modal = $('#shareExamModal');
+  const metaEl = $('#shareExamMeta');
+  const serverSection = $('#shareServerSection');
+  const serverInput = $('#shareServerLinkInput');
+  const pkgInput = $('#sharePackageLinkInput');
+  if (!modal || !pkgInput) return;
+
+  try {
+    const shareToken = await encodeShareExamPackage(exam);
+    const webBase =
+      window.location.origin.includes('localhost') ||
+      window.location.origin.includes('127.0.0.1') ||
+      window.location.protocol === 'file:'
+        ? 'https://donutneverdie5-a11y.github.io/vux/'
+        : `${window.location.origin}${window.location.pathname}`;
+    const pkgUrl = `${webBase}#share=${shareToken}`;
+    state.lastSharePackageLink = pkgUrl;
+    pkgInput.value = pkgUrl;
+
+    const activeMode = getMiniAppRuntimeMode(IS_ANTIGEM);
+    const configuredSrv = getRuntimeServerUrl(IS_ANTIGEM);
+    const sameOriginSrv =
+      !IS_ANTIGEM && !isStaticWebHost() && activeMode === 'server' && !configuredSrv
+        ? window.location.origin
+        : configuredSrv;
+
+    if (activeMode === 'server' && sameOriginSrv) {
+      const srvUrl = `${webBase}?server=${encodeURIComponent(sameOriginSrv)}&exam=${encodeURIComponent(exam.id)}`;
+      state.lastShareServerLink = srvUrl;
+      if (serverInput) serverInput.value = srvUrl;
+      serverSection?.classList.remove('is-hidden');
+    } else {
+      state.lastShareServerLink = '';
+      serverSection?.classList.add('is-hidden');
+    }
+
+    if (metaEl) {
+      metaEl.textContent = `${exam.title} · ${exam.questions?.length || 0} câu · ${exam.kind === 'test' ? 'Bài kiểm tra' : 'Ôn tập'}`;
+    }
+    modal.classList.remove('is-hidden');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function initDeepLinksAndAutoDiscovery() {
+  const params = new URLSearchParams(window.location.search || '');
+  const hashRaw = String(window.location.hash || '');
+
+  const srvParam = params.get('server');
+  if (srvParam) {
+    try {
+      const normalized = normalizeServerUrl(srvParam);
+      if (normalized) {
+        setRuntimeServerUrl(IS_ANTIGEM, normalized);
+        setRuntimeMode(IS_ANTIGEM, 'server');
+      }
+    } catch {
+      // ignore invalid server URL param
+    }
+  }
+
+  const examParam = params.get('exam');
+  if (examParam) {
+    state.pendingLaunchExamId = examParam.trim();
+  }
+
+  const hashMatch = hashRaw.match(/share=(v1\.[A-Za-z0-9_-]+)/);
+  const shareParam = hashMatch ? hashMatch[1] : params.get('share');
+  if (shareParam) {
+    try {
+      const { exam } = await decodeShareExamPackage(shareParam);
+      state.pendingSharedToken = shareParam;
+      state.pendingSharedExamPreview = exam;
+      const banner = $('#sharedInviteBanner');
+      const titleEl = $('#sharedInviteTitle');
+      if (titleEl) titleEl.textContent = `${exam.title} (${exam.questions.length} câu)`;
+      banner?.classList.remove('is-hidden');
+    } catch (err) {
+      showToast(err.message || 'Link chia sẻ đề không hợp lệ.', 'error');
+    }
+  }
+
+  if (
+    !srvParam &&
+    !state.pendingSharedToken &&
+    !IS_ANTIGEM &&
+    isStaticWebHost() &&
+    !getSavedWebRuntimePreference() &&
+    !getRuntimeServerUrl(false)
+  ) {
+    try {
+      const discRes = await fetch(`./server-discovery.json?t=${Date.now()}`, {
+        signal: AbortSignal.timeout(2500)
+      });
+      if (discRes.ok) {
+        const disc = await discRes.json();
+        const candidate = disc?.serverUrl ? normalizeServerUrl(disc.serverUrl) : '';
+        if (candidate) {
+          const healthRes = await fetch(`${candidate}/api/health`, {
+            signal: AbortSignal.timeout(2500)
+          });
+          const healthData = await healthRes.json().catch(() => null);
+          if (healthRes.ok && healthData?.app === 'Vux') {
+            setRuntimeServerUrl(false, candidate);
+            setRuntimeMode(false, 'server');
+          }
+        }
+      }
+    } catch {
+      // fallback silently to standalone web mode
+    }
+  }
+}
+
+async function processPendingSharedOrTargetExam() {
+  if (!state.user) return;
+  const mode = getMiniAppRuntimeMode(IS_ANTIGEM);
+
+  if (state.pendingSharedToken && state.pendingSharedExamPreview) {
+    const shareToken = state.pendingSharedToken;
+    const preview = state.pendingSharedExamPreview;
+    state.pendingSharedToken = '';
+    state.pendingSharedExamPreview = null;
+    $('#sharedInviteBanner')?.classList.add('is-hidden');
+
+    if (window.location.hash.includes('share=')) {
+      try {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      } catch {
+        // ignore
+      }
+    }
+
+    if (mode === 'offline') {
+      try {
+        const res = await apiRequest('POST', '/api/exams/import-shared', { shareToken });
+        await refreshState();
+        const target = state.exams.find((e) => e.id === res.exam.id) || res.exam;
+        showToast(`Đã nhận đề "${target.title}".`, 'success');
+        if (target.kind === 'test') openTestStartModal(target);
+        else openExamModeModal(target);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+      return;
+    }
+
+    const existing = state.exams.find((e) => e.id === preview.id);
+    if (existing) {
+      if (existing.kind === 'test') openTestStartModal(existing);
+      else openExamModeModal(existing);
+      return;
+    }
+
+    if (state.user.role === 'teacher') {
+      try {
+        const { exam } = await apiRequest('POST', '/api/exams/manual', {
+          title: preview.title,
+          level: preview.level,
+          topicId: preview.topicId,
+          kind: preview.kind,
+          status: preview.status,
+          durationMinutes: preview.durationMinutes,
+          testConfig: preview.testConfig,
+          questions: preview.questions
+        });
+        await refreshState();
+        showToast(`Đã nhập đề chia sẻ "${exam.title}" lên Server.`, 'success');
+        if (exam.kind === 'test') openTestStartModal(exam);
+        else openExamModeModal(exam);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+      return;
+    }
+
+    // Student connected to another server opened a serverless #share link -> run directly in standalone mode
+    const standaloneExam = { ...preview, isSharedStandalone: true };
+    if (standaloneExam.kind === 'test') openTestStartModal(standaloneExam);
+    else openExamModeModal(standaloneExam);
+    return;
+  }
+
+  if (state.pendingLaunchExamId) {
+    const targetId = state.pendingLaunchExamId;
+    state.pendingLaunchExamId = '';
+    const target = state.exams.find((e) => e.id === targetId);
+    if (target) {
+      if (target.kind === 'test') openTestStartModal(target);
+      else openExamModeModal(target);
+    } else {
+      showToast('Không tìm thấy đề thi theo đường dẫn.', 'info');
+    }
+  }
+}
+
+async function checkAuthAndBoot({ preferredRole = state.preferredAuthRole || 'student' } = {}) {
+  state.preferredAuthRole = preferredRole === 'teacher' ? 'teacher' : 'student';
   const mode = getMiniAppRuntimeMode(IS_ANTIGEM);
   const serverUrl = getRuntimeServerUrl(IS_ANTIGEM);
   updateRuntimeBadge();
@@ -364,7 +600,8 @@ async function checkAuthAndBoot() {
         : 'Hãy nhập URL Server Vux để kết nối máy chủ lớp học, hoặc chọn Chế độ Web Độc lập để dùng ngay trên trình duyệt.',
       isAntigem: IS_ANTIGEM,
       miniAppMode: mode,
-      serverUrl
+      serverUrl,
+      preferredRole: state.preferredAuthRole
     });
     return;
   }
@@ -382,6 +619,7 @@ async function checkAuthAndBoot() {
       if (IS_ANTIGEM && mode === 'offline' && state.schedule && state.user.role === 'teacher') {
         await syncMiniAppBackgroundTask(state.schedule);
       }
+      await processPendingSharedOrTargetExam();
       return;
     }
 
@@ -395,12 +633,13 @@ async function checkAuthAndBoot() {
       serverError: '',
       isAntigem: IS_ANTIGEM,
       miniAppMode: mode,
-      serverUrl
+      serverUrl,
+      preferredRole: state.preferredAuthRole
     });
   } catch (err) {
     if (!IS_ANTIGEM && !getSavedWebRuntimePreference() && !serverUrl) {
       setRuntimeMode(false, 'offline');
-      return checkAuthAndBoot();
+      return checkAuthAndBoot({ preferredRole: state.preferredAuthRole });
     }
     state.user = null;
     renderAuthTopbar(null, { isAntigem: IS_ANTIGEM, miniAppMode: mode, serverUrl });
@@ -409,7 +648,8 @@ async function checkAuthAndBoot() {
       serverError: `Không kết nối được máy chủ Vux (${err.message}).`,
       isAntigem: IS_ANTIGEM,
       miniAppMode: mode,
-      serverUrl
+      serverUrl,
+      preferredRole: state.preferredAuthRole
     });
   }
 }
@@ -718,6 +958,7 @@ function renderTeacherTestCards(testExams, latestAttempts) {
               ${
                 isTeacher
                   ? `<div class="btn-row">
+                      <button type="button" class="btn btn-text btn-sm" data-share-exam="${escapeHtml(e.id)}" title="Giao đề / Sao chép Link">🔗</button>
                       <button type="button" class="btn btn-text btn-sm" data-edit-exam="${escapeHtml(e.id)}" title="Sửa đề">✏️</button>
                       <button type="button" class="btn btn-text btn-sm" data-delete-exam="${escapeHtml(e.id)}" title="Xoá đề">🗑️</button>
                     </div>`
@@ -748,6 +989,9 @@ function renderTeacherTestCards(testExams, latestAttempts) {
       switchTab('teacher-tests');
       await teacherCtrl?.openResultsForExam(btn.dataset.testResults);
     });
+  });
+  grid.querySelectorAll('[data-share-exam]').forEach((btn) => {
+    btn.addEventListener('click', () => openShareExamModal(btn.dataset.shareExam));
   });
   grid.querySelectorAll('[data-edit-exam]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -939,6 +1183,7 @@ function renderExamList() {
               ${
                 isTeacher
                   ? `<div class="btn-row">
+                      <button type="button" class="btn btn-text btn-sm" data-share-exam="${escapeHtml(e.id)}" title="Giao đề / Sao chép Link" aria-label="Giao đề">🔗</button>
                       <button type="button" class="btn btn-text btn-sm" data-edit-exam="${escapeHtml(e.id)}" title="Sửa đề" aria-label="Sửa đề">✏️</button>
                       <button type="button" class="btn btn-text btn-sm" data-delete-exam="${escapeHtml(e.id)}" title="Xóa đề" aria-label="Xóa đề">🗑️</button>
                     </div>`
@@ -974,6 +1219,9 @@ function renderExamList() {
   });
   container.querySelectorAll('[data-practice-exam]').forEach((btn) => {
     btn.addEventListener('click', () => startExamById(btn.dataset.practiceExam, true));
+  });
+  container.querySelectorAll('[data-share-exam]').forEach((btn) => {
+    btn.addEventListener('click', () => openShareExamModal(btn.dataset.shareExam));
   });
   container.querySelectorAll('[data-edit-exam]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2541,16 +2789,37 @@ async function submitActiveExam({ skipConfirm = false } = {}) {
     let attempt;
     let solutionsHidden = false;
 
-    if (exam.isRetrySubset) {
+    if (exam.isRetrySubset || exam.isSharedStandalone) {
+      if (exam.isSharedStandalone && exam.kind === 'test' && exam.testConfig?.accessCodeHash) {
+        const enteredHash = sha256HexShare(String(state.activeAccessCode || '').trim());
+        if (enteredHash !== exam.testConfig.accessCodeHash) {
+          const codeErr = new Error('Mã truy cập bài kiểm tra không đúng.');
+          codeErr.status = 403;
+          throw codeErr;
+        }
+      }
       const graded = gradeExam(exam, state.responses || {});
       attempt = {
-        id: `att_retry_${Date.now().toString(36)}`,
+        id: `att_${exam.isSharedStandalone ? 'share' : 'retry'}_${Date.now().toString(36)}`,
+        examId: exam.id,
+        examTitle: exam.title,
+        kind: exam.kind || 'practice',
+        studentName: state.user?.fullName || '',
+        studentClass: state.user?.className || '',
+        studentCode: state.user?.studentCode || '',
+        username: state.user?.username || '',
         submittedAt: new Date().toISOString(),
         timeSpentSeconds,
         responses: { ...state.responses },
-        isRetrySubset: true,
+        isRetrySubset: Boolean(exam.isRetrySubset),
         ...graded
       };
+      if (exam.isSharedStandalone) {
+        solutionsHidden = Boolean(exam.kind === 'test' && exam.testConfig?.showSolutionsAfterSubmit === false);
+        attempt.solutionsHidden = solutionsHidden;
+        state.attempts.unshift(attempt);
+        clearExamDraft(exam.id);
+      }
     } else {
       const res = await apiRequest('POST', '/api/attempts', {
         examId: exam.id,
@@ -2655,6 +2924,7 @@ async function submitActiveExam({ skipConfirm = false } = {}) {
         </div>
       </div>
       <div class="btn-row">
+        ${!exam.isRetrySubset ? '<button type="button" class="btn btn-gold btn-sm" id="btnCopyResultReceipt">📤 Sao chép Phiếu điểm nộp GV</button>' : ''}
         ${!solutionsHidden ? '<button type="button" class="btn btn-outline btn-sm" id="btnResultPrintQuick">🖨️ In / PDF</button>' : ''}
         ${isTeacher ? '<button type="button" class="btn btn-tonal btn-sm" id="btnRetryNewSame">🔄 Tạo đề mới tương tự</button>' : ''}
         <button type="button" class="btn btn-primary btn-sm" id="btnViewWeakStats">📊 Xem thống kê điểm yếu</button>
@@ -2714,6 +2984,17 @@ async function submitActiveExam({ skipConfirm = false } = {}) {
       }
     });
 
+    $('#btnCopyResultReceipt')?.addEventListener('click', async () => {
+      try {
+        const receipt = await encodeResultReceipt({ attempt, user: state.user, exam });
+        await copyTextToClipboard(
+          receipt,
+          'Đã sao chép mã Phiếu điểm VUX-KQ1! Hãy gửi mã này cho Giáo viên để nhập vào bảng điểm.'
+        );
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
     $('#btnViewWeakStats')?.addEventListener('click', () => {
       exitExamView(true);
       switchTab('stats');
@@ -3359,7 +3640,7 @@ Câu 1: Chất phóng xạ có chu kì bán rã $T = 8\\text{ ngày}$, khối l�
     }
   });
 
-  // Shortcuts Modal
+  // Shortcuts & Share Exam Modals
   $('#btnOpenShortcutsModal')?.addEventListener('click', () => {
     $('#shortcutsModal')?.classList.remove('is-hidden');
   });
@@ -3368,6 +3649,33 @@ Câu 1: Chất phóng xạ có chu kì bán rã $T = 8\\text{ ngày}$, khối l�
   });
   $('#shortcutsModal')?.addEventListener('click', (e) => {
     if (e.target === $('#shortcutsModal')) $('#shortcutsModal')?.classList.add('is-hidden');
+  });
+  $('#btnCloseShareExamModal')?.addEventListener('click', () => {
+    $('#shareExamModal')?.classList.add('is-hidden');
+  });
+  $('#shareExamModal')?.addEventListener('click', (e) => {
+    if (e.target === $('#shareExamModal')) $('#shareExamModal')?.classList.add('is-hidden');
+  });
+  $('#btnCopyServerShareLink')?.addEventListener('click', () => {
+    const val = $('#shareServerLinkInput')?.value || state.lastShareServerLink;
+    if (val) copyTextToClipboard(val, 'Đã sao chép Link Phòng Server!');
+  });
+  $('#btnCopyShareLink')?.addEventListener('click', () => {
+    const val = $('#sharePackageLinkInput')?.value || state.lastSharePackageLink;
+    if (val) copyTextToClipboard(val, 'Đã sao chép Link giao đề! Hãy gửi cho học sinh.');
+  });
+  $('#btnNativeShareLink')?.addEventListener('click', async () => {
+    const url = $('#sharePackageLinkInput')?.value || state.lastSharePackageLink;
+    if (!url) return;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'Vux · Đề Vật lý', url });
+        return;
+      } catch {
+        // user cancelled or unsupported -> fallback to copy
+      }
+    }
+    copyTextToClipboard(url, 'Đã sao chép Link giao đề!');
   });
   $('#chkPracticeMode')?.addEventListener('change', (e) => {
     state.showHintButton = e.target.checked;
@@ -3570,7 +3878,9 @@ Câu 1: Chất phóng xạ có chu kì bán rã $T = 8\\text{ ngày}$, khối l�
         '#attemptDetailModal',
         '#studentResetPwdModal',
         '#studentEditModal',
-        '#shortcutsModal'
+        '#shortcutsModal',
+        '#shareExamModal',
+        '#importReceiptsModal'
       ]) {
         if (isModalOpen(mId)) {
           e.preventDefault();
@@ -3670,7 +3980,9 @@ async function bootstrap() {
         '#attemptDetailModal',
         '#studentResetPwdModal',
         '#studentEditModal',
-        '#shortcutsModal'
+        '#shortcutsModal',
+        '#shareExamModal',
+        '#importReceiptsModal'
       ]) {
         if (isModalOpen(mId)) {
           $(mId)?.classList.add('is-hidden');
@@ -3708,17 +4020,24 @@ async function bootstrap() {
       if (IS_ANTIGEM && getMiniAppRuntimeMode(true) === 'offline' && state.schedule && user.role === 'teacher') {
         await syncMiniAppBackgroundTask(state.schedule);
       }
+      await processPendingSharedOrTargetExam();
     },
     onLogoutComplete: async () => {
       closeChangePasswordModal();
       resetUserSessionState();
-      await checkAuthAndBoot();
+      await checkAuthAndBoot({ preferredRole: 'student' });
+    },
+    onSwitchRoleRequested: async () => {
+      const targetRole = state.user?.role === 'teacher' ? 'student' : 'teacher';
+      closeChangePasswordModal();
+      resetUserSessionState();
+      await checkAuthAndBoot({ preferredRole: targetRole });
     },
     onMiniAppModeChanged: async ({ forceLogoutStateReset = false } = {}) => {
       if (forceLogoutStateReset) {
         resetUserSessionState();
       }
-      await checkAuthAndBoot();
+      await checkAuthAndBoot({ preferredRole: state.preferredAuthRole || 'student' });
     }
   });
 
@@ -3731,13 +4050,15 @@ async function bootstrap() {
     refreshState,
     renderExamList,
     confirmAction,
-    formatDateTime
+    formatDateTime,
+    openShareExamModal
   });
 
   populateTopicDropdown($('#filterTopic'), 'all', 'Tất cả chuyên đề');
   populateTopicDropdown($('#genTopic'), $('#genLevel')?.value || 'cap3', 'Tổng hợp tất cả chuyên đề của cấp');
   setupEventListeners();
 
+  await initDeepLinksAndAutoDiscovery();
   await checkAuthAndBoot();
 
   // Periodic background refresh when authenticated in server mode

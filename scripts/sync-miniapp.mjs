@@ -24,7 +24,9 @@ const FILES_TO_SYNC = [
   'math-render.js',
   'online-fetcher.js',
   'text-parser.js',
-  'ai-helper.js'
+  'ai-helper.js',
+  'share-codec.js',
+  'server-discovery.json'
 ];
 
 fs.mkdirSync(MINIAPP_DIR, { recursive: true });

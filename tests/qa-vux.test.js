@@ -28,7 +28,9 @@ const SYNCED_FILES = [
   'math-render.js',
   'online-fetcher.js',
   'text-parser.js',
-  'ai-helper.js'
+  'ai-helper.js',
+  'share-codec.js',
+  'server-discovery.json'
 ];
 
 function startTestServer() {

@@ -2740,6 +2740,60 @@ html[data-theme="dark"] .toast {
   min-width: 0;
 }
 
+.auth-role-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.role-gate-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+}
+
+.role-gate-btn:hover {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+
+.role-gate-btn.is-active {
+  border-color: var(--navy);
+  background: linear-gradient(135deg, var(--blue-soft), var(--surface));
+  box-shadow: 0 0 0 2px var(--blue-line), var(--shadow);
+}
+
+.role-gate-btn strong {
+  font-size: 0.96rem;
+  color: var(--navy-ink);
+}
+
+.role-gate-btn span {
+  font-size: 0.77rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+#quickStudentCard {
+  border-top: 4px solid var(--green);
+}
+
+.share-link-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .auth-card {
   max-width: 100%;
   margin: 0 auto;

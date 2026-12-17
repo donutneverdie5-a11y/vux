@@ -11,6 +11,7 @@
   - Thanh điều hướng dưới cố định trên mobile, banner **Làm tiếp bài đang làm dở** 1 chạm, lọc theo cấp/chuyên đề/nguồn + sắp xếp nhanh, thanh tiến độ bài thi trực tiếp & **Chế độ tập trung (`⛶ Tập trung`)**.
   - Vòng tròn điểm số SVG sau khi nộp bài, biểu đồ xu hướng điểm gần đây ở tab **Thống kê**, và phổ điểm trực quan cho giáo viên.
 - **Đăng nhập & Phân quyền 2 role**:
+  - **Cổng đôi Học sinh / Giáo viên ngay màn hình đầu**: chọn **🎓 Học sinh → Vào làm bài ngay** (chỉ cần Họ tên & Lớp, không cần chờ tạo tài khoản Giáo viên trước) hoặc đăng ký/đăng nhập riêng; nút **`🔄 Đổi vai trò`** trên thanh tiêu đề.
   - **Học sinh**: Đăng ký/đăng nhập có định danh (**Họ tên, Lớp, Mã HS**); chỉ làm bài kiểm tra được giao, ôn tập kho đề và xem thống kê cá nhân. Đáp án/lời giải bài kiểm tra được ẩn khỏi API phía học sinh cho đến khi nộp bài (hoặc ẩn sau nộp nếu giáo viên cấu hình).
   - **Giáo viên**:
     - **Tạo đề**: Tự tạo đề thủ công 4 dạng câu hỏi (Trắc nghiệm, Đúng/Sai 4 ý, Trả lời ngắn, Tự luận có rubric) kèm **thanh chèn nhanh công thức LaTeX & xem trước trực tiếp**, tự sinh đề nhanh & lập lịch định kỳ; tuỳ chọn biên soạn đề bằng AI hỗ trợ cả **FreeLLMAPI / OpenAI-compatible (`/v1`, model `auto`)** lẫn **Google Gemini** ở cả Web và Mini App.
@@ -28,6 +29,8 @@
 Mở <https://donutneverdie5-a11y.github.io/vux/> trên trình duyệt:
 - Mặc định chạy ở chế độ **Web Độc lập (lưu cục bộ trên trình duyệt)** với đầy đủ chức năng học, làm bài, tạo đề & chấm điểm.
 - Nếu lớp học có **Server Vux**, bấm nút **⚡ Web Độc lập** trên thanh tiêu đề để nhập URL máy chủ Vux (server đã bật CORS sẵn).
+- **Cách A — Server chung Online tự kết nối**: `pnpm run online-server` chạy `server.js` nền + mở HTTPS tunnel và ghi `public/server-discovery.json`; trang web tự dò file này (hoặc mở link `?server=https://...&exam=<id>`) để mọi máy dùng chung kho đề & bảng điểm. Treo cloud 24/7 bằng `Dockerfile` / `render.yaml`.
+- **Cách B — Link giao đề `#share=` & Phiếu điểm `VUX-KQ1` (không cần server)**: Giáo viên bấm **`🔗 Giao đề`** để tạo link nén `#share=v1....` (mã bài kiểm tra được băm SHA-256); Học sinh làm xong bấm **`📤 Sao chép Phiếu điểm nộp GV`** gửi mã `VUX-KQ1....`, Giáo viên dán hàng loạt vào **`📥 Nhập phiếu điểm HS`**.
 
 ### 2. Chạy Web Server Node.js độc lập (Nhiều máy học sinh kết nối chung)
 Không cần cài thêm gói npm hay gói hệ thống:

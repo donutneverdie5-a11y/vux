@@ -229,7 +229,7 @@ function cloneQuestionForBuilder(q, fallbackLevel = 'cap3') {
 }
 
 export function createTeacherController(ctx) {
-  const { state, apiRequest, showToast, haptic, switchTab, refreshState, renderExamList, confirmAction, formatDateTime } = ctx;
+  const { state, apiRequest, showToast, haptic, switchTab, refreshState, renderExamList, confirmAction, formatDateTime, openShareExamModal } = ctx;
 
   const teacherState = {
     genSubTab: 'manual', // 'manual' | 'auto'
@@ -1062,6 +1062,7 @@ export function createTeacherController(ctx) {
                 <button type="button" class="btn btn-sm ${exam.status === 'open' ? 'btn-gold' : 'btn-green'}" data-tt-toggle="${escapeHtml(exam.id)}">
                   ${exam.status === 'open' ? '🔒 Đóng bài' : '🔓 Mở bài'}
                 </button>
+                <button type="button" class="btn btn-tonal btn-sm" data-tt-share="${escapeHtml(exam.id)}">🔗 Giao đề</button>
                 <button type="button" class="btn btn-tonal btn-sm" data-tt-config="${escapeHtml(exam.id)}">⚙️ Cấu hình</button>
                 <button type="button" class="btn btn-primary btn-sm" data-tt-results="${escapeHtml(exam.id)}">📊 Kết quả (${subCount})</button>
                 <button type="button" class="btn btn-outline btn-sm" data-tt-edit="${escapeHtml(exam.id)}">✏️ Sửa đề</button>
@@ -1086,6 +1087,10 @@ export function createTeacherController(ctx) {
           showToast(err.message, 'error');
         }
       });
+    });
+
+    listEl.querySelectorAll('[data-tt-share]').forEach((btn) => {
+      btn.addEventListener('click', () => openShareExamModal?.(btn.dataset.ttShare));
     });
 
     listEl.querySelectorAll('[data-tt-config]').forEach((btn) => {
@@ -1758,6 +1763,41 @@ export function createTeacherController(ctx) {
     });
     document.querySelector('#btnReloadResults')?.addEventListener('click', loadTeacherResults);
     document.querySelector('#btnExportResultsCsv')?.addEventListener('click', exportResultsCsv);
+
+    // Import Student Score Receipts Modal
+    const closeReceiptsModal = () => document.querySelector('#importReceiptsModal')?.classList.add('is-hidden');
+    document.querySelector('#btnOpenImportReceiptsModal')?.addEventListener('click', () => {
+      const ta = document.querySelector('#importReceiptsTextarea');
+      if (ta) ta.value = '';
+      document.querySelector('#importReceiptsModal')?.classList.remove('is-hidden');
+      ta?.focus();
+    });
+    document.querySelector('#btnCloseImportReceiptsModal')?.addEventListener('click', closeReceiptsModal);
+    document.querySelector('#btnCancelImportReceipts')?.addEventListener('click', closeReceiptsModal);
+    document.querySelector('#importReceiptsModal')?.addEventListener('click', (e) => {
+      if (e.target === document.querySelector('#importReceiptsModal')) closeReceiptsModal();
+    });
+    document.querySelector('#formImportReceipts')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = document.querySelector('#importReceiptsTextarea')?.value.trim() || '';
+      if (!text) return;
+      const btn = document.querySelector('#btnSubmitImportReceipts');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await apiRequest('POST', '/api/teacher/import-receipts', { text });
+        closeReceiptsModal();
+        haptic('success');
+        showToast(
+          `Đã nhập ${res.importedCount} phiếu điểm mới${res.skippedCount ? ` (bỏ qua ${res.skippedCount} trùng)` : ''}${res.invalidCount ? ` · ${res.invalidCount} mã lỗi` : ''}.`,
+          'success'
+        );
+        await loadTeacherResults();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
 
     // Attempt detail modal
     document.querySelector('#btnCloseAttemptDetail')?.addEventListener('click', () => {

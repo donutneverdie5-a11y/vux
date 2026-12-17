@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vux-v3';
+const CACHE_NAME = 'vux-v4';
 const APP_SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -7,6 +7,7 @@ const APP_SHELL_ASSETS = [
   '/vux-auth.js',
   '/vux-teacher.js',
   '/vux-miniapp-local.js',
+  '/share-codec.js',
   '/physics-engine.js',
   '/exam-grader.js',
   '/exam-session.js',
@@ -53,8 +54,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache API endpoints
-  if (url.pathname.includes('/api/')) return;
+  // Never cache API endpoints or live server discovery metadata
+  if (url.pathname.includes('/api/') || url.pathname.endsWith('/server-discovery.json')) return;
 
   // Network-first strategy for HTML, JS, CSS, and static shell with cache fallback
   event.respondWith(

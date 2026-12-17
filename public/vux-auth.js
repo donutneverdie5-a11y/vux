@@ -14,6 +14,32 @@ const MINIAPP_OFFLINE_TOKEN_KEY = 'vux_auth_token_offline';
 const MINIAPP_SERVER_TOKEN_KEY = 'vux_auth_token_server';
 const MINIAPP_MODE_KEY = 'vux_miniapp_runtime_mode';
 const MINIAPP_SERVER_URL_KEY = 'vux_miniapp_server_url';
+const QUICK_STUDENT_CREDS_PREFIX = 'vux_quick_student_creds_';
+
+let currentNeedsTeacherSetup = false;
+
+function getQuickCredsKey(isAntigem) {
+  const mode = getMiniAppRuntimeMode(isAntigem);
+  const srv = mode === 'server' ? getRuntimeServerUrl(isAntigem) || 'sameorigin' : 'offline';
+  return `${QUICK_STUDENT_CREDS_PREFIX}${isAntigem ? 'mini' : 'web'}_${mode}_${srv}`;
+}
+
+function getSavedQuickStudentCreds(isAntigem) {
+  try {
+    const raw = localStorage.getItem(getQuickCredsKey(isAntigem));
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveQuickStudentCreds(isAntigem, creds) {
+  try {
+    if (creds) localStorage.setItem(getQuickCredsKey(isAntigem), JSON.stringify(creds));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function isStaticWebHost(loc = typeof window !== 'undefined' ? window.location : null) {
   if (!loc) return false;
@@ -158,6 +184,7 @@ function getUserInitials(name, fallback = 'V') {
 export function renderAuthTopbar(user, { isAntigem, miniAppMode, serverUrl } = {}) {
   const badge = document.querySelector('#userBadgePill');
   const btnChg = document.querySelector('#btnOpenChangePassword');
+  const btnSwitchRole = document.querySelector('#btnSwitchRoleQuick');
   const btnLogout = document.querySelector('#btnLogout');
   const btnMode = document.querySelector('#btnMiniAppModeTop');
 
@@ -170,7 +197,7 @@ export function renderAuthTopbar(user, { isAntigem, miniAppMode, serverUrl } = {
           ? `Đang kết nối Server: ${serverUrl || 'chưa cấu hình'} (bấm để đổi chế độ)`
           : 'Đang dùng chế độ Offline 1 máy (bấm để đổi chế độ)';
     } else {
-      btnMode.textContent = miniAppMode === 'server' ? '🖥️ Server Vux' : '⚡ Web Độc lập';
+      btnMode.textContent = miniAppMode === 'server' ? '🌐 Server Lớp học' : '⚡ Web Độc lập';
       btnMode.title =
         miniAppMode === 'server'
           ? `Đang kết nối Server: ${serverUrl || 'máy chủ hiện tại'} (bấm để đổi chế độ)`
@@ -182,6 +209,7 @@ export function renderAuthTopbar(user, { isAntigem, miniAppMode, serverUrl } = {
     badge?.classList.add('is-hidden');
     if (badge) badge.innerHTML = '';
     btnChg?.classList.add('is-hidden');
+    btnSwitchRole?.classList.add('is-hidden');
     btnLogout?.classList.add('is-hidden');
     return;
   }
@@ -210,6 +238,10 @@ export function renderAuthTopbar(user, { isAntigem, miniAppMode, serverUrl } = {
   }
 
   btnChg?.classList.remove('is-hidden');
+  if (btnSwitchRole) {
+    btnSwitchRole.classList.remove('is-hidden');
+    btnSwitchRole.textContent = user.role === 'teacher' ? '🎓 Vào làm bài (HS)' : '👨‍🏫 Chuyển Giáo viên';
+  }
   btnLogout?.classList.remove('is-hidden');
 }
 
@@ -225,13 +257,48 @@ function setInlineError(selector, msg) {
   }
 }
 
+export function switchAuthRoleGate(role, { needsTeacherSetup = currentNeedsTeacherSetup } = {}) {
+  const normalized = role === 'teacher' ? 'teacher' : 'student';
+  currentNeedsTeacherSetup = Boolean(needsTeacherSetup);
+
+  document.querySelector('#btnGateStudent')?.classList.toggle('is-active', normalized === 'student');
+  document.querySelector('#btnGateTeacher')?.classList.toggle('is-active', normalized === 'teacher');
+
+  const quickCard = document.querySelector('#quickStudentCard');
+  const setupCard = document.querySelector('#authSetupCard');
+  const tabsCard = document.querySelector('#authTabsCard');
+
+  setInlineError('#quickStuError', '');
+  setInlineError('#setupTeacherError', '');
+  setInlineError('#loginError', '');
+  setInlineError('#regError', '');
+
+  if (normalized === 'student') {
+    quickCard?.classList.remove('is-hidden');
+    setupCard?.classList.add('is-hidden');
+    tabsCard?.classList.remove('is-hidden');
+  } else {
+    quickCard?.classList.add('is-hidden');
+    if (currentNeedsTeacherSetup) {
+      setupCard?.classList.remove('is-hidden');
+      tabsCard?.classList.add('is-hidden');
+    } else {
+      setupCard?.classList.add('is-hidden');
+      tabsCard?.classList.remove('is-hidden');
+      switchAuthSubTab('login');
+    }
+  }
+}
+
 export function showAuthScreen({
   needsTeacherSetup = false,
   serverError = '',
   isAntigem = false,
   miniAppMode = 'offline',
-  serverUrl = ''
+  serverUrl = '',
+  preferredRole = 'student'
 } = {}) {
+  currentNeedsTeacherSetup = Boolean(needsTeacherSetup);
   document.querySelector('#mainNav')?.classList.add('is-hidden');
   document.querySelectorAll('.tab-panel').forEach((p) => {
     p.classList.remove('is-active');
@@ -275,38 +342,48 @@ export function showAuthScreen({
       } else {
         modeHint.textContent =
           miniAppMode === 'offline'
-            ? 'Chế độ Web Độc lập: hoạt động ngay trên trình duyệt không cần backend riêng, có sẵn bộ đề Vật lý GDPT 2018.'
-            : 'Chế độ Server Vux: kết nối tới máy chủ Node.js Vux (để trống URL nếu đang mở trực tiếp từ server Vux, hoặc nhập URL từ xa).';
+            ? 'Chế độ Web Độc lập: dùng ngay trên trình duyệt không cần backend, hỗ trợ nhận đề qua Link giao đề & xuất Phiếu điểm.'
+            : 'Chế độ Server Vux: kết nối trực tiếp tới máy chủ Vux chung để giáo viên & học sinh đồng bộ đề thi và điểm tức thì.';
       }
     }
   }
 
+  const gateSub = document.querySelector('#gateTeacherSub');
+  if (gateSub) {
+    gateSub.textContent = needsTeacherSetup ? 'Thiết lập tài khoản GV lần đầu' : 'Quản lý đề & bảng điểm';
+  }
+
+  const savedCreds = getSavedQuickStudentCreds(isAntigem);
+  if (savedCreds) {
+    const nameEl = document.querySelector('#quickStuFullName');
+    const clsEl = document.querySelector('#quickStuClassName');
+    const codeEl = document.querySelector('#quickStuCode');
+    if (nameEl && !nameEl.value) nameEl.value = savedCreds.fullName || '';
+    if (clsEl && !clsEl.value) clsEl.value = savedCreds.className || '';
+    if (codeEl && !codeEl.value) codeEl.value = savedCreds.studentCode || '';
+  }
+
   const serverStatusBox = document.querySelector('#authServerStatusMsg');
+  const roleSwitch = document.querySelector('#authRoleSwitch');
+  const quickCard = document.querySelector('#quickStudentCard');
   const setupCard = document.querySelector('#authSetupCard');
   const tabsCard = document.querySelector('#authTabsCard');
-
-  setInlineError('#setupTeacherError', '');
-  setInlineError('#loginError', '');
-  setInlineError('#regError', '');
 
   if (serverError) {
     if (serverStatusBox) {
       serverStatusBox.textContent = serverError;
       serverStatusBox.classList.remove('is-hidden');
     }
+    roleSwitch?.classList.add('is-hidden');
+    quickCard?.classList.add('is-hidden');
     setupCard?.classList.add('is-hidden');
     tabsCard?.classList.add('is-hidden');
     return;
   }
 
   serverStatusBox?.classList.add('is-hidden');
-  if (needsTeacherSetup) {
-    setupCard?.classList.remove('is-hidden');
-    tabsCard?.classList.add('is-hidden');
-  } else {
-    setupCard?.classList.add('is-hidden');
-    tabsCard?.classList.remove('is-hidden');
-  }
+  roleSwitch?.classList.remove('is-hidden');
+  switchAuthRoleGate(preferredRole, { needsTeacherSetup });
 }
 
 export function hideAuthScreen() {
@@ -339,7 +416,58 @@ export function closeChangePasswordModal() {
 }
 
 export function initAuthUI(ctx) {
-  const { isAntigem, apiRequest, onAuthSuccess, onLogoutComplete, onMiniAppModeChanged, showToast, haptic } = ctx;
+  const { isAntigem, apiRequest, onAuthSuccess, onLogoutComplete, onMiniAppModeChanged, onSwitchRoleRequested, showToast, haptic } = ctx;
+
+  // Top-level Role Gateway (Student vs Teacher)
+  document.querySelectorAll('[data-auth-role]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      haptic('selection');
+      switchAuthRoleGate(btn.dataset.authRole);
+    });
+  });
+
+  // Quick 1-Tap Student Join
+  document.querySelector('#formQuickStudent')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    setInlineError('#quickStuError', '');
+    const fullName = document.querySelector('#quickStuFullName')?.value.trim() || '';
+    const className = document.querySelector('#quickStuClassName')?.value.trim() || '';
+    const studentCode = document.querySelector('#quickStuCode')?.value.trim() || '';
+
+    if (fullName.length < 2) {
+      return setInlineError('#quickStuError', 'Vui lòng nhập họ và tên học sinh (ít nhất 2 ký tự).');
+    }
+
+    const saved = getSavedQuickStudentCreds(isAntigem);
+    const body = { fullName, className, studentCode };
+    if (saved?.username && saved?.quickKey) {
+      body.resumeUsername = saved.username;
+      body.resumeQuickKey = saved.quickKey;
+    }
+
+    const btn = e.target.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await apiRequest('POST', '/api/auth/quick-student', body);
+      setStoredAuthToken(isAntigem, res.token);
+      if (res.quickCredentials?.username && res.quickCredentials?.quickKey) {
+        saveQuickStudentCreds(isAntigem, {
+          username: res.quickCredentials.username,
+          quickKey: res.quickCredentials.quickKey,
+          fullName: res.user.fullName,
+          className: res.user.className || '',
+          studentCode: res.user.studentCode || ''
+        });
+      }
+      haptic('success');
+      showToast(`Xin chào ${res.user.fullName}! Chúc bạn làm bài thật tốt.`, 'success');
+      await onAuthSuccess(res.user);
+    } catch (err) {
+      setInlineError('#quickStuError', err.message);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
 
   // Password visibility toggles
   document.querySelectorAll('[data-toggle-pwd]').forEach((btn) => {
@@ -595,6 +723,20 @@ export function initAuthUI(ctx) {
       showToast('Đã đổi mật khẩu thành công!', 'success');
     } catch (err) {
       setInlineError('#chgPwdError', err.message);
+    }
+  });
+
+  document.querySelector('#btnSwitchRoleQuick')?.addEventListener('click', async () => {
+    try {
+      await apiRequest('POST', '/api/auth/logout', {});
+    } catch {
+      // ignore logout error
+    }
+    setStoredAuthToken(isAntigem, '');
+    if (typeof onSwitchRoleRequested === 'function') {
+      await onSwitchRoleRequested();
+    } else {
+      await onLogoutComplete();
     }
   });
 

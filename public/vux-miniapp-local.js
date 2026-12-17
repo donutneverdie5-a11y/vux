@@ -21,6 +21,11 @@ import {
   parseGeminiExamPayload
 } from './ai-helper.js';
 import { gradeExam, gradeQuestion, parseNumericInput } from './exam-grader.js';
+import {
+  decodeShareExamPackage,
+  extractAndDecodeResultReceipts,
+  sha256HexShare
+} from './share-codec.js';
 
 export const MINIAPP_STORAGE_KEY = 'vatly_exam_hub_state_v1';
 
@@ -205,6 +210,7 @@ function normalizeTestConfig(rawConfig = {}, kind = 'practice') {
     closesAt: normalizeIsoOrNull(cfg.closesAt),
     allowedClasses: normalizeAllowedClasses(cfg.allowedClasses),
     accessCode: String(cfg.accessCode ?? '').trim(),
+    accessCodeHash: String(cfg.accessCodeHash ?? '').trim(),
     showSolutionsAfterSubmit: typeof cfg.showSolutionsAfterSubmit === 'boolean' ? cfg.showSolutionsAfterSubmit : true
   };
 }
@@ -260,7 +266,7 @@ function sanitizeUser(user) {
 function sanitizeExamForStudent(exam) {
   if (!exam || typeof exam !== 'object') return null;
   const norm = normalizeExamMetadata(exam);
-  const { accessCode, ...safeTestConfig } = norm.testConfig;
+  const { accessCode, accessCodeHash, ...safeTestConfig } = norm.testConfig;
   const sanitizedQuestions = Array.isArray(norm.questions)
     ? norm.questions.map((q) => {
         if (!q || typeof q !== 'object') return q;
@@ -286,7 +292,7 @@ function sanitizeExamForStudent(exam) {
     ...norm,
     testConfig: {
       ...safeTestConfig,
-      hasAccessCode: Boolean(accessCode)
+      hasAccessCode: Boolean(accessCode || accessCodeHash)
     },
     questions: sanitizedQuestions
   };
@@ -1019,6 +1025,80 @@ export async function handleMiniAppLocalRequest(method, pathWithQuery, body = nu
     return { token: sessionToken, user: sanitizeUser(student) };
   }
 
+  if (pathname === '/api/auth/quick-student' && method === 'POST') {
+    const fullName = String(payload.fullName ?? '').trim();
+    const className = String(payload.className ?? '').trim();
+    const studentCode = String(payload.studentCode ?? '').trim();
+    if (fullName.length < 2) {
+      throw new LocalHttpError(400, 'Vui lòng nhập họ và tên học sinh (ít nhất 2 ký tự).');
+    }
+
+    const resumeUsername = String(payload.resumeUsername ?? '').trim();
+    const resumeQuickKey = String(payload.resumeQuickKey ?? '').trim();
+    if (resumeUsername && resumeQuickKey) {
+      const existing = store.users.find((u) => u.username.toLowerCase() === resumeUsername.toLowerCase());
+      if (existing && existing.role === 'student' && verifyPasswordLocal(resumeQuickKey, existing.passwordSalt, existing.passwordHash)) {
+        if (existing.locked) throw new LocalHttpError(403, 'Tài khoản đã bị giáo viên khoá.');
+        existing.fullName = fullName;
+        existing.className = className;
+        existing.studentCode = studentCode;
+        const sessionToken = randomHex(24);
+        store.sessions.unshift({
+          token: sessionToken,
+          userId: existing.id,
+          createdAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + SESSION_TTL_MS).toISOString()
+        });
+        saveMiniAppStore(store);
+        return {
+          token: sessionToken,
+          user: sanitizeUser(existing),
+          quickCredentials: { username: existing.username, quickKey: resumeQuickKey }
+        };
+      }
+    }
+
+    const slug =
+      fullName
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '')
+        .slice(0, 10) || 'hs';
+    let username = `hs_${slug}_${randomHex(2)}`;
+    while (store.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
+      username = `hs_${slug}_${randomHex(2)}`;
+    }
+    const quickKey = randomHex(8);
+    const { passwordHash, passwordSalt } = hashPasswordLocal(quickKey);
+    const student = {
+      id: `usr_${Date.now().toString(36)}_${randomHex(2)}`,
+      username,
+      fullName,
+      className,
+      studentCode,
+      role: 'student',
+      locked: false,
+      passwordHash,
+      passwordSalt,
+      createdAt: new Date().toISOString()
+    };
+    const sessionToken = randomHex(24);
+    store.users.push(student);
+    store.sessions.unshift({
+      token: sessionToken,
+      userId: student.id,
+      createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + SESSION_TTL_MS).toISOString()
+    });
+    saveMiniAppStore(store);
+    return {
+      token: sessionToken,
+      user: sanitizeUser(student),
+      quickCredentials: { username: student.username, quickKey }
+    };
+  }
+
   if (pathname === '/api/auth/login' && method === 'POST') {
     const username = String(payload.username ?? '').trim();
     const password = payload.password === undefined || payload.password === null ? '' : String(payload.password);
@@ -1362,6 +1442,26 @@ export async function handleMiniAppLocalRequest(method, pathWithQuery, body = nu
     return { exam };
   }
 
+  if (pathname === '/api/exams/import-shared' && method === 'POST') {
+    const { user } = requireLocalAuth(store, token);
+    const { exam: decodedExam } = await decodeShareExamPackage(payload.shareToken || payload.token || '');
+    const normalized = normalizeExamMetadata(decodedExam, {
+      kind: decodedExam.kind,
+      status: decodedExam.status,
+      createdByRole: 'teacher'
+    });
+    const existingIdx = store.exams.findIndex((e) => e.id === normalized.id);
+    if (existingIdx >= 0) {
+      store.exams[existingIdx] = normalized;
+    } else {
+      store.exams.unshift(normalized);
+    }
+    saveMiniAppStore(store);
+    return {
+      exam: user.role === 'teacher' ? normalized : sanitizeExamForStudent(normalized)
+    };
+  }
+
   const examMatch = pathname.match(/^\/api\/exams\/([^/]+)$/);
   if (examMatch) {
     const id = decodeURIComponent(examMatch[1]);
@@ -1490,7 +1590,11 @@ export async function handleMiniAppLocalRequest(method, pathWithQuery, body = nu
         if (!isClassAllowedForStudent(cfg.allowedClasses, user.className)) {
           throw new LocalHttpError(403, 'Lớp của bạn không thuộc danh sách được phép làm bài kiểm tra này.');
         }
-        if (cfg.accessCode && String(payload.accessCode ?? '').trim() !== cfg.accessCode) {
+        const submittedCode = String(payload.accessCode ?? '').trim();
+        if (cfg.accessCode && submittedCode !== cfg.accessCode) {
+          throw new LocalHttpError(403, 'Mã truy cập bài kiểm tra không đúng.');
+        }
+        if (!cfg.accessCode && cfg.accessCodeHash && sha256HexShare(submittedCode) !== cfg.accessCodeHash) {
           throw new LocalHttpError(403, 'Mã truy cập bài kiểm tra không đúng.');
         }
         const existingCount = getUserExamAttemptCount(store, user.id, exam.id, 'test');
@@ -1761,6 +1865,32 @@ export async function handleMiniAppLocalRequest(method, pathWithQuery, body = nu
       saveMiniAppStore(store);
       return { deleted: true, id: studentId };
     }
+  }
+
+  if (pathname === '/api/teacher/import-receipts' && method === 'POST') {
+    requireLocalTeacher(store, token);
+    const { receipts, invalidCount } = await extractAndDecodeResultReceipts(payload.text);
+    if (!receipts.length) {
+      throw new LocalHttpError(400, 'Không tìm thấy mã phiếu điểm VUX-KQ1 hợp lệ nào.');
+    }
+    const existingIds = new Set([
+      ...store.testAttempts.map((a) => a.id),
+      ...store.practiceAttempts.map((a) => a.id)
+    ]);
+    let importedCount = 0;
+    let skippedCount = 0;
+    for (const r of receipts) {
+      if (existingIds.has(r.id)) {
+        skippedCount++;
+        continue;
+      }
+      existingIds.add(r.id);
+      if (r.kind === 'practice') store.practiceAttempts.unshift(r);
+      else store.testAttempts.unshift(r);
+      importedCount++;
+    }
+    if (importedCount > 0) saveMiniAppStore(store);
+    return { importedCount, skippedCount, invalidCount };
   }
 
   if (pathname === '/api/teacher/results' && method === 'GET') {

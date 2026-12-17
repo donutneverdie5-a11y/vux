@@ -6,6 +6,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_AI_BASE_URL,
@@ -31,6 +32,7 @@ import { generateExam } from './public/physics-engine.js';
 import { fetchOnlineExam } from './public/online-fetcher.js';
 import { parseExamText } from './public/text-parser.js';
 import { gradeExam, gradeQuestion, parseNumericInput } from './public/exam-grader.js';
+import { extractAndDecodeResultReceipts } from './public/share-codec.js';
 import {
   generateExamWithAI,
   generateExamWithGemini,
@@ -477,6 +479,16 @@ function buildExamSolutionsMap(exam) {
   return map;
 }
 
+function buildQuickStudentUsername(fullName) {
+  const slug = String(fullName || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '')
+    .slice(0, 10) || 'hs';
+  return `hs_${slug}_${crypto.randomBytes(2).toString('hex')}`;
+}
+
 export function createAppServer({
   storePath = path.join(__dirname, 'data', 'store.json'),
   schedulerCheckMs = 30_000,
@@ -584,6 +596,55 @@ export function createAppServer({
         return sendJson(res, 201, {
           token: session.token,
           user: sanitizeUser(student)
+        });
+      }
+
+      if (pathname === '/api/auth/quick-student' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const fullName = String(body.fullName ?? '').trim();
+        const className = String(body.className ?? '').trim();
+        const studentCode = String(body.studentCode ?? '').trim();
+        if (fullName.length < 2) {
+          throw new HttpError(400, 'Vui lòng nhập họ và tên học sinh (ít nhất 2 ký tự).');
+        }
+
+        const resumeUsername = String(body.resumeUsername ?? '').trim();
+        const resumeQuickKey = String(body.resumeQuickKey ?? '').trim();
+        if (resumeUsername && resumeQuickKey) {
+          const existing = store.findUserByUsername(resumeUsername);
+          if (existing && existing.role === 'student' && verifyPassword(resumeQuickKey, existing.passwordSalt, existing.passwordHash)) {
+            if (existing.locked) {
+              throw new HttpError(403, 'Tài khoản đã bị giáo viên khoá.');
+            }
+            const updated = store.updateUser(existing.id, { fullName, className, studentCode });
+            const session = store.createSession(updated.id);
+            return sendJson(res, 200, {
+              token: session.token,
+              user: sanitizeUser(updated),
+              quickCredentials: { username: updated.username, quickKey: resumeQuickKey }
+            });
+          }
+        }
+
+        let username = buildQuickStudentUsername(fullName);
+        while (store.findUserByUsername(username)) {
+          username = buildQuickStudentUsername(fullName);
+        }
+        const quickKey = crypto.randomBytes(8).toString('hex');
+        const student = store.addUser({
+          username,
+          password: quickKey,
+          fullName,
+          className,
+          studentCode,
+          role: 'student',
+          locked: false
+        });
+        const session = store.createSession(student.id);
+        return sendJson(res, 201, {
+          token: session.token,
+          user: sanitizeUser(student),
+          quickCredentials: { username: student.username, quickKey }
         });
       }
 
@@ -1325,6 +1386,35 @@ export function createAppServer({
           store.removeUser(studentId);
           return sendJson(res, 200, { deleted: true, id: studentId });
         }
+      }
+
+      if (pathname === '/api/teacher/import-receipts' && method === 'POST') {
+        requireTeacher(req, store);
+        const body = await readJsonBody(req);
+        const { receipts, invalidCount } = await extractAndDecodeResultReceipts(body.text);
+        if (!receipts.length) {
+          throw new HttpError(400, 'Không tìm thấy mã phiếu điểm VUX-KQ1 hợp lệ nào.');
+        }
+
+        const existingIds = new Set([
+          ...store.data.testAttempts.map((a) => a.id),
+          ...store.data.practiceAttempts.map((a) => a.id)
+        ]);
+        let importedCount = 0;
+        let skippedCount = 0;
+
+        for (const r of receipts) {
+          if (existingIds.has(r.id)) {
+            skippedCount++;
+            continue;
+          }
+          existingIds.add(r.id);
+          if (r.kind === 'practice') store.data.practiceAttempts.unshift(r);
+          else store.data.testAttempts.unshift(r);
+          importedCount++;
+        }
+        if (importedCount > 0) store.save();
+        return sendJson(res, 200, { importedCount, skippedCount, invalidCount });
       }
 
       if (pathname === '/api/teacher/results' && method === 'GET') {
