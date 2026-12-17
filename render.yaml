@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: vux-physics
+    runtime: node
+    plan: free
+    buildCommand: "node --version"
+    startCommand: "node server.js"
+    healthCheckPath: "/api/health"
+    envVars:
+      - key: PORT
+        value: 3456
+      - key: HOST
+        value: 0.0.0.0
