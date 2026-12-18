@@ -3,7 +3,7 @@
  * Mirrors the Node.js server REST API contracts without hardcoding any passwords or credentials.
  */
 
-import { generateExam } from './physics-engine.js';
+import { generateExam, upsertCuratedWebExams } from './physics-engine.js';
 import { fetchOnlineExam } from './online-fetcher.js';
 import { parseExamText } from './text-parser.js';
 import {
@@ -348,7 +348,7 @@ function validateAccountInput({
 function createMiniAppInitialState() {
   const now = new Date();
   const nextRun = new Date(now.getTime() + DEFAULT_SCHEDULE.intervalMinutes * 60_000);
-  const seedExams = [
+  const baseSeedExams = [
     generateExam({
       title: 'Đề mẫu Cấp 2 (THCS) · Cơ – Nhiệt – Điện – Quang',
       level: 'cap2',
@@ -386,6 +386,8 @@ function createMiniAppInitialState() {
     })
   );
 
+  const { exams: seedExams } = upsertCuratedWebExams(baseSeedExams, normalizeExamMetadata);
+
   return {
     exams: seedExams,
     users: [],
@@ -397,7 +399,7 @@ function createMiniAppInitialState() {
       lastRunAt: now.toISOString(),
       nextRunAt: nextRun.toISOString()
     },
-    scheduleLogs: [{ at: now.toISOString(), type: 'init', message: 'Khởi tạo 3 bộ đề mẫu (Cấp 2, Cấp 3, Đại học).' }],
+    scheduleLogs: [{ at: now.toISOString(), type: 'init', message: 'Khởi tạo bộ đề chuẩn Vux (3 bài kiểm tra & kho ôn tập).' }],
     settings: {
       geminiApiKey: '',
       aiProvider: DEFAULT_AI_PROVIDER,
@@ -461,6 +463,14 @@ export function loadMiniAppStore() {
           );
         }
 
+        const needsCuratedUpgrade =
+          totalAttempts === 0 &&
+          exams.some((e) => /^seed-/.test(e.scheduleTag || '')) &&
+          !exams.some((e) => e.scheduleTag === 'web-test-thpt2025-01');
+        if (needsCuratedUpgrade) {
+          exams = upsertCuratedWebExams(exams, normalizeExamMetadata).exams;
+        }
+
         const nowMs = Date.now();
         const sessions = Array.isArray(parsed.sessions)
           ? parsed.sessions.filter((s) => s && s.token && s.userId && Date.parse(s.expiresAt) > nowMs)
@@ -485,7 +495,7 @@ export function loadMiniAppStore() {
             customUrls: Array.isArray(rawSettings.customUrls) ? rawSettings.customUrls : []
           }
         };
-        if (!hasSplitAttempts || needsUpgrade) saveMiniAppStore(store);
+        if (!hasSplitAttempts || needsUpgrade || needsCuratedUpgrade) saveMiniAppStore(store);
         return store;
       }
     }
@@ -1237,11 +1247,43 @@ export async function handleMiniAppLocalRequest(method, pathWithQuery, body = nu
     return { exam };
   }
 
+  if (pathname === '/api/exams/sources-catalog' && method === 'GET') {
+    requireLocalTeacher(store, token);
+    return {
+      sites: [
+        { id: 'thuvienvatly', name: 'Thư Viện Vật Lý', domain: 'thuvienvatly.com', supportsSearch: true, supportsUrlImport: true, defaultChecked: true },
+        { id: 'tailieuhoc', name: 'Tài Liệu Học', domain: 'tailieuhoc.vn', supportsSearch: true, supportsUrlImport: true, defaultChecked: true },
+        { id: 'vietjack', name: 'VietJack', domain: 'vietjack.com', supportsSearch: true, supportsUrlImport: true, defaultChecked: true },
+        { id: 'loigiaihay', name: 'Lời Giải Hay', domain: 'loigiaihay.com', supportsSearch: true, supportsUrlImport: true, defaultChecked: true },
+        { id: 'hoc247', name: 'HOC247', domain: 'hoc247.net', supportsSearch: true, supportsUrlImport: true, defaultChecked: true },
+        { id: 'tuyensinh247', name: 'Tuyển Sinh 247', domain: 'thi.tuyensinh247.com', supportsSearch: true, supportsUrlImport: true, defaultChecked: true },
+        { id: 'moon', name: 'Moon.vn', domain: 'moon.vn', supportsSearch: false, supportsUrlImport: false, defaultChecked: false }
+      ]
+    };
+  }
+
+  if (
+    (pathname === '/api/exams/search-sources' ||
+      pathname === '/api/exams/import-url' ||
+      pathname === '/api/exams/parse-file') &&
+    method === 'POST'
+  ) {
+    requireLocalTeacher(store, token);
+    throw new LocalHttpError(
+      501,
+      'Tính năng tìm đề đa nguồn, tải từ link web ngoài và đọc file PDF/Word (.docx) cần kết nối tới Server Vux (chế độ Máy chủ / ?server=) do trình duyệt chặn CORS và bộ đọc tài liệu chạy trên server. Bạn vẫn có thể dán chữ hoặc chọn file .txt/.md/.json ở chế độ offline.'
+    );
+  }
+
   if (pathname === '/api/exams/import-text' && method === 'POST') {
     const { user } = requireLocalTeacher(store, token);
     const meta = parseExamKindAndStatus(payload, { kind: 'practice' });
     const testConfig = parseValidatedTestConfig(payload.testConfig, meta.kind);
-    const questions = parseExamText(payload.text, { level: payload.level || 'cap3', source: 'Nhập từ văn bản' });
+    const customSource = typeof payload.source === 'string' ? payload.source.trim().slice(0, 240) : '';
+    const questions = parseExamText(payload.text, {
+      level: payload.level || 'cap3',
+      source: customSource || 'Nhập từ văn bản'
+    });
     if (!questions.length) {
       throw new LocalHttpError(400, 'Không trích xuất được câu hỏi nào từ văn bản.');
     }
@@ -1258,7 +1300,7 @@ export async function handleMiniAppLocalRequest(method, pathWithQuery, body = nu
         scoringMode: payload.scoringMode || scoringMode,
         durationMinutes: meta.durationMinutes ?? defaultDuration,
         createdAt: new Date().toISOString(),
-        source: 'Nhập từ văn bản / JSON',
+        source: customSource || 'Nhập từ văn bản / JSON',
         questions
       },
       {

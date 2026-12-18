@@ -189,6 +189,10 @@ test('QA Server E2E Edge Cases: auth, RBAC, anti-leak, manual test lifecycle, lo
     for (const [method, endpoint, body] of [
       ['POST', '/api/exams/generate', { level: 'cap3' }],
       ['POST', '/api/exams/fetch-online', { sourceId: 'vmlu-vi' }],
+      ['GET', '/api/exams/sources-catalog', undefined],
+      ['POST', '/api/exams/search-sources', { query: 'vật lý 12' }],
+      ['POST', '/api/exams/import-url', { url: 'https://example.com' }],
+      ['POST', '/api/exams/parse-file', { fileName: 'a.txt', dataBase64: 'YQ==' }],
       ['POST', '/api/exams/import-text', { text: 'Câu 1: Test?\nA. 1\nB. 2\nC. 3\nD. 4' }],
       ['POST', '/api/exams/ai-generate', { topicDesc: 'Nhiệt' }],
       ['POST', '/api/exams/manual', { title: 'Blocked', questions: [] }],

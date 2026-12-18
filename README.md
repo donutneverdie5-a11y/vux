@@ -15,7 +15,10 @@
   - **Học sinh**: Đăng ký/đăng nhập có định danh (**Họ tên, Lớp, Mã HS**); chỉ làm bài kiểm tra được giao, ôn tập kho đề và xem thống kê cá nhân. Đáp án/lời giải bài kiểm tra được ẩn khỏi API phía học sinh cho đến khi nộp bài (hoặc ẩn sau nộp nếu giáo viên cấu hình).
   - **Giáo viên**:
     - **Tạo đề**: Tự tạo đề thủ công 4 dạng câu hỏi (Trắc nghiệm, Đúng/Sai 4 ý, Trả lời ngắn, Tự luận có rubric) kèm **thanh chèn nhanh công thức LaTeX & xem trước trực tiếp**, tự sinh đề nhanh & lập lịch định kỳ; tuỳ chọn biên soạn đề bằng AI hỗ trợ cả **FreeLLMAPI / OpenAI-compatible (`/v1`, model `auto`)** lẫn **Google Gemini** ở cả Web và Mini App.
-    - **Gửi đề lên Vux**: Kéo thả hoặc chọn file `.txt`, `.md`, `.json` hay dán văn bản để phân tích xem trước và đăng thành đề Ôn tập hoặc Bài kiểm tra.
+    - **Lấy đề từ mọi nguồn Web / PDF / Word (.docx)**:
+      - **Dán link hoặc Tìm theo từ khóa** trực tiếp trên `thuvienvatly.com`, `tailieuhoc.vn`, `vietjack.com`, `loigiaihay.com`, `hoc247.net`, `thi.tuyensinh247.com` (và mọi URL mở khác). Lưu ý: `moon.vn` chạy ứng dụng SPA nên không hỗ trợ tìm/tải HTML trực tiếp (giáo viên có thể tải file PDF/Word của đề lên Vux).
+      - **Đọc HTML, PDF có chữ (`unpdf`) và Word `.docx` (`mammoth`)**: tự động ghép bảng đáp án tách rời & công thức MathML, ưu tiên bộ tách chuẩn Vux và tuỳ chọn nhờ AI (FreeLLMAPI / Gemini) sắp xếp lại nếu văn bản không theo mẫu `Câu 1:`; tự động phát hiện PDF scan/ảnh chụp (không OCR) và từ chối các trang có Cloudflare/CAPTCHA. Tính năng tải web ngoài & đọc PDF/DOCX yêu cầu kết nối **Server Vux** (bản tĩnh GitHub Pages không tải chéo tên miền do CORS).
+    - **Gửi đề lên Vux**: Kéo thả hoặc chọn file `.pdf`, `.docx`, `.txt`, `.md`, `.json` hay dán văn bản để phân tích xem trước và đăng thành đề Ôn tập hoặc Bài kiểm tra.
     - **Kiểm tra & Quản lý học sinh**: Mở/Đóng bài kiểm tra, đặt thời lượng, số lượt tối đa, khung giờ mở/đóng, lớp áp dụng, mã truy cập bài; xem bảng điểm định danh, phổ điểm, chi tiết bài làm, học sinh chưa nộp, xuất CSV và tạo/sửa/đặt lại mật khẩu/khoá tài khoản học sinh.
 - **Khởi tạo tài khoản Giáo viên an toàn**: Khi chưa có tài khoản giáo viên nào, truy cập web để thiết lập qua màn hình khởi tạo lần đầu (`/api/auth/setup-teacher`), hoặc đặt biến môi trường `VUX_TEACHER_USERNAME`, `VUX_TEACHER_PASSWORD`, `VUX_TEACHER_NAME` trước khi chạy server.
 - **Định dạng chuẩn Bộ GD&ĐT (`thpt2025`)**: 28 câu hỏi (40 lệnh hỏi) · 50 phút · Thang 10,0 điểm:
@@ -33,10 +36,11 @@ Mở <https://donutneverdie5-a11y.github.io/vux/> trên trình duyệt:
 - **Cách B — Link giao đề `#share=` & Phiếu điểm `VUX-KQ1` (không cần server)**: Giáo viên bấm **`🔗 Giao đề`** để tạo link nén `#share=v1....` (mã bài kiểm tra được băm SHA-256); Học sinh làm xong bấm **`📤 Sao chép Phiếu điểm nộp GV`** gửi mã `VUX-KQ1....`, Giáo viên dán hàng loạt vào **`📥 Nhập phiếu điểm HS`**.
 
 ### 2. Chạy Web Server Node.js độc lập (Nhiều máy học sinh kết nối chung)
-Không cần cài thêm gói npm hay gói hệ thống:
+Cài đặt phụ thuộc (`mammoth`, `unpdf`) bằng `pnpm` và khởi động server:
 
 ```bash
 cd ~/projects/vat-ly-exam-hub
+pnpm install
 node server.js
 ```
 

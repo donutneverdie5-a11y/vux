@@ -1,6 +1,8 @@
 FROM node:22-alpine
 WORKDIR /app
-COPY package.json server.js ./
+COPY package.json pnpm-lock.yaml* ./
+RUN corepack enable && pnpm install --prod --frozen-lockfile || npm install --omit=dev
+COPY server.js ./
 COPY lib ./lib
 COPY public ./public
 COPY scripts ./scripts

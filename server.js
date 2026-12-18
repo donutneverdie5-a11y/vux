@@ -34,6 +34,12 @@ import { parseExamText } from './public/text-parser.js';
 import { gradeExam, gradeQuestion, parseNumericInput } from './public/exam-grader.js';
 import { extractAndDecodeResultReceipts } from './public/share-codec.js';
 import {
+  getExamSourcesCatalog,
+  previewImportFromFile,
+  previewImportFromUrl,
+  searchExamSources
+} from './lib/exam-sources/index.js';
+import {
   generateExamWithAI,
   generateExamWithGemini,
   redactSecret,
@@ -746,13 +752,43 @@ export function createAppServer({
         const body = await readJsonBody(req);
         const meta = parseExamKindAndStatus(body, { kind: 'practice' });
         const testConfig = parseValidatedTestConfig(body.testConfig, meta.kind);
-        const rawExam = await fetchOnlineExam({
-          sourceId: body.sourceId || 'vmlu-vi',
-          level: body.level || 'all',
-          count: body.count || 10,
-          customUrl: body.customUrl || '',
-          title: body.title
-        });
+        let rawExam;
+        if (body.sourceId === 'custom-url') {
+          const customUrl = String(body.customUrl || '').trim();
+          if (!customUrl) {
+            throw new HttpError(400, 'Vui lòng nhập URL nguồn đề hợp lệ.');
+          }
+          const aiCfg = resolveAiRequestConfig(body, store.data.settings);
+          const level = body.level && body.level !== 'all' ? body.level : 'cap3';
+          const preview = await previewImportFromUrl({
+            url: customUrl,
+            level,
+            count: body.count || 15,
+            useAiFallback: body.useAiFallback !== false,
+            aiConfig: aiCfg
+          });
+          const { format, scoringMode } = detectFormatAndScoring(preview.questions);
+          rawExam = {
+            id: `online_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+            title: String(body.title || '').trim() || preview.title,
+            level,
+            topicId: 'all',
+            format,
+            scoringMode,
+            durationMinutes: Math.max(10, Math.round(preview.questions.length * 2.5)),
+            createdAt: new Date().toISOString(),
+            source: preview.sourceLabel,
+            questions: preview.questions
+          };
+        } else {
+          rawExam = await fetchOnlineExam({
+            sourceId: body.sourceId || 'vmlu-vi',
+            level: body.level || 'all',
+            count: body.count || 10,
+            customUrl: body.customUrl || '',
+            title: body.title
+          });
+        }
         if (meta.durationMinutes !== undefined) {
           rawExam.durationMinutes = meta.durationMinutes;
         }
@@ -773,14 +809,125 @@ export function createAppServer({
         return sendJson(res, 201, { exam });
       }
 
+      if (pathname === '/api/exams/sources-catalog' && method === 'GET') {
+        requireTeacher(req, store);
+        return sendJson(res, 200, { sites: getExamSourcesCatalog() });
+      }
+
+      if (pathname === '/api/exams/search-sources' && method === 'POST') {
+        requireTeacher(req, store);
+        const body = await readJsonBody(req);
+        const result = await searchExamSources({
+          query: body.query,
+          sites: Array.isArray(body.sites) ? body.sites : undefined
+        });
+        return sendJson(res, 200, result);
+      }
+
+      if (pathname === '/api/exams/import-url' && method === 'POST') {
+        const { user } = requireTeacher(req, store);
+        const body = await readJsonBody(req);
+        const url = String(body.url || '').trim();
+        if (!url) {
+          throw new HttpError(400, 'Vui lòng nhập URL đề thi hoặc file PDF/DOCX.');
+        }
+        const level = body.level && body.level !== 'all' ? body.level : 'cap3';
+        const aiCfg = resolveAiRequestConfig(body, store.data.settings);
+        const preview = await previewImportFromUrl({
+          url,
+          level,
+          count: body.count || 45,
+          useAiFallback: body.useAiFallback !== false,
+          aiConfig: aiCfg
+        });
+
+        if (!store.data.settings.customUrls.includes(url)) {
+          store.data.settings.customUrls.unshift(url);
+          store.data.settings.customUrls = store.data.settings.customUrls.slice(0, 10);
+          store.save();
+        }
+
+        if (body.save === true) {
+          const meta = parseExamKindAndStatus(body, { kind: 'practice' });
+          const testConfig = parseValidatedTestConfig(body.testConfig, meta.kind);
+          const { format: detectedFormat, scoringMode } = detectFormatAndScoring(preview.questions);
+          const defaultDuration =
+            detectedFormat === 'thpt2025' && preview.questions.length === 28
+              ? 50
+              : Math.max(10, Math.round(preview.questions.length * 2));
+          const exam = store.addExam(
+            normalizeExamMetadata(
+              {
+                id: `url_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+                title: String(body.title || '').trim() || preview.title,
+                level,
+                topicId: 'all',
+                format: detectedFormat,
+                scoringMode: body.scoringMode || scoringMode,
+                durationMinutes: meta.durationMinutes ?? defaultDuration,
+                createdAt: new Date().toISOString(),
+                source: preview.sourceLabel,
+                questions: preview.questions
+              },
+              {
+                kind: meta.kind,
+                status: meta.status,
+                createdBy: { id: user.id, username: user.username, fullName: user.fullName },
+                createdByRole: 'teacher',
+                testConfig
+              }
+            )
+          );
+          return sendJson(res, 201, {
+            exam,
+            parserUsed: preview.parserUsed,
+            attachments: preview.attachments,
+            warnings: preview.warnings
+          });
+        }
+
+        return sendJson(res, 200, { preview: true, ...preview });
+      }
+
+      if (pathname === '/api/exams/parse-file' && method === 'POST') {
+        requireTeacher(req, store);
+        const body = await readJsonBody(req, 22 * 1024 * 1024);
+        const fileName = String(body.fileName || '').trim() || 'upload.txt';
+        const rawB64 = String(body.dataBase64 || '').trim();
+        if (!rawB64) {
+          throw new HttpError(400, 'Thiếu dữ liệu file (dataBase64).');
+        }
+        const cleanB64 = rawB64.replace(/^data:[^;]+;base64,/i, '').replace(/\s+/g, '');
+        const buffer = Buffer.from(cleanB64, 'base64');
+        if (!buffer.length) {
+          throw new HttpError(400, 'Tệp tin rỗng hoặc mã hóa base64 không hợp lệ.');
+        }
+        if (buffer.length > 15 * 1024 * 1024) {
+          throw new HttpError(413, 'Dung lượng file tối đa là 15 MB.');
+        }
+        const level = body.level && body.level !== 'all' ? body.level : 'cap3';
+        const aiCfg = resolveAiRequestConfig(body, store.data.settings);
+        const preview = await previewImportFromFile({
+          buffer,
+          fileName,
+          mimeType: String(body.mimeType || ''),
+          level,
+          count: body.count || 45,
+          useAiFallback: body.useAiFallback !== false,
+          aiConfig: aiCfg
+        });
+        return sendJson(res, 200, { preview: true, ...preview });
+      }
+
       if (pathname === '/api/exams/import-text' && method === 'POST') {
         const { user } = requireTeacher(req, store);
         const body = await readJsonBody(req);
         const meta = parseExamKindAndStatus(body, { kind: 'practice' });
         const testConfig = parseValidatedTestConfig(body.testConfig, meta.kind);
+        const customSource = typeof body.source === 'string' ? body.source.trim().slice(0, 240) : '';
         const questions = parseExamText(body.text, {
           level: body.level || 'cap3',
-          source: 'Nhập từ văn bản'
+          source: customSource || 'Nhập từ văn bản'
         });
         if (!questions.length) {
           return sendJson(res, 400, {
@@ -801,7 +948,7 @@ export function createAppServer({
               scoringMode: body.scoringMode || scoringMode,
               durationMinutes: meta.durationMinutes ?? defaultDuration,
               createdAt: new Date().toISOString(),
-              source: 'Nhập từ văn bản / JSON',
+              source: customSource || 'Nhập từ văn bản / JSON',
               questions
             },
             {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vux-v4';
+const CACHE_NAME = 'vux-v6';
 const APP_SHELL_ASSETS = [
   '/',
   '/index.html',

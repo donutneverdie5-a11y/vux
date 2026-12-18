@@ -662,6 +662,74 @@
 
       <!-- TAB 3: UPLOAD EXAM & OPEN SOURCES (Teacher only) -->
       <section id="tab-online" class="tab-panel">
+        <!-- Full-width Multi-Site Exam Search & Link / PDF / DOCX Importer -->
+        <div class="card mb-md" id="multiSourceImporterCard">
+          <div class="card-head">
+            <div>
+              <h3>🌐 Tìm &amp; Lấy đề từ mọi nguồn Web / PDF / Word (.docx)</h3>
+              <p class="muted">Dán link bài đề hoặc tìm theo từ khóa trên các trang học tập phổ biến; tự động tách câu hỏi (hỗ trợ HTML, PDF có chữ, .docx và AI sắp xếp lại).</p>
+            </div>
+            <span class="badge badge-primary">HTML · PDF · DOCX</span>
+          </div>
+
+          <div id="webSourceServerNotice" class="preview-alert is-warn is-hidden mt-sm">
+            <div>
+              <strong>⚠️ Đang ở chế độ Độc lập (không có Server Vux):</strong> Trình duyệt chặn tải trang web khác (CORS) và bộ đọc PDF/Word chạy trên máy chủ. Hãy kết nối <strong>Server Vux</strong> (Cách A / <code>?server=</code>) để tìm đề đa nguồn, dán link web hoặc tải file PDF/Word; chế độ offline vẫn hỗ trợ dán chữ và file <code>.txt/.md/.json</code>.
+            </div>
+            <button type="button" id="btnSwitchToServerFromOnline" class="btn btn-tonal btn-sm mt-xs">🖥️ Kết nối Server Vux</button>
+          </div>
+
+          <div class="two-col mt-md">
+            <!-- Left: Paste Direct Link (HTML / PDF / DOCX) -->
+            <form id="formImportUrl" class="form-stack">
+              <label class="field">
+                <span>🔗 Dán link đề thi hoặc file (.html, .pdf, .docx)</span>
+                <input id="sourceUrlInput" type="url" class="input-text" placeholder="https://tailieuhoc.vn/... hoặc https://vietjack.com/... hoặc link .pdf/.docx" />
+              </label>
+              <div class="field-row">
+                <label class="field">
+                  <span>Cấp học</span>
+                  <select id="sourceUrlLevel" class="input-select">
+                    <option value="cap2">Cấp 2 (THCS)</option>
+                    <option value="cap3" selected>Cấp 3 (THPT)</option>
+                    <option value="daihoc">Đại học</option>
+                  </select>
+                </label>
+                <div class="field" style="justify-content:flex-end;">
+                  <button type="submit" id="btnImportFromUrl" class="btn btn-primary">📥 Tải &amp; Tách câu hỏi</button>
+                </div>
+              </div>
+              <label class="switch-row">
+                <span>Dùng AI (FreeLLMAPI / Gemini) sắp xếp lại nếu bộ tách chuẩn không nhận diện được</span>
+                <input id="sourceUseAiFallback" type="checkbox" checked />
+              </label>
+            </form>
+
+            <!-- Right: Keyword Search Across Curated Sites -->
+            <form id="formSearchSources" class="form-stack">
+              <label class="field">
+                <span>🔎 Tìm đề theo từ khóa trên các trang học tập</span>
+                <div class="btn-row" style="flex-wrap:nowrap;">
+                  <input id="sourceSearchQuery" type="search" class="input-text" placeholder="VD: đề thi thử vật lý 12, giữa kì 1 vật lí 11..." />
+                  <button type="submit" id="btnSearchSources" class="btn btn-tonal">Tìm đề</button>
+                </div>
+              </label>
+              <div id="sourceSiteCheckboxes" class="source-sites-grid" aria-label="Chọn trang web tìm kiếm">
+                <label class="source-site-chip"><input type="checkbox" name="sourceSite" value="thuvienvatly" checked /> Thư Viện Vật Lý</label>
+                <label class="source-site-chip"><input type="checkbox" name="sourceSite" value="tailieuhoc" checked /> Tài Liệu Học</label>
+                <label class="source-site-chip"><input type="checkbox" name="sourceSite" value="vietjack" checked /> VietJack</label>
+                <label class="source-site-chip"><input type="checkbox" name="sourceSite" value="loigiaihay" checked /> Lời Giải Hay</label>
+                <label class="source-site-chip"><input type="checkbox" name="sourceSite" value="hoc247" checked /> HOC247</label>
+                <label class="source-site-chip"><input type="checkbox" name="sourceSite" value="tuyensinh247" checked /> Tuyển Sinh 247</label>
+                <span class="source-site-chip is-disabled" title="Moon.vn chạy ứng dụng SPA nên chỉ hỗ trợ tải file PDF/Word lên Vux">Moon.vn (chỉ tải file PDF/DOCX)</span>
+              </div>
+            </form>
+          </div>
+
+          <div id="sourceSearchResults" class="mt-md is-hidden"></div>
+          <div id="sourceImportStatusBox" class="mt-md is-hidden"></div>
+        </div>
+
         <div class="two-col">
           <!-- Left: Curated Open Online Sources & AI -->
           <div class="card">
@@ -794,18 +862,18 @@
             </details>
           </div>
 
-          <!-- Right: Upload File (.txt/.md/.json) / Paste & Preview -->
+          <!-- Right: Upload File (.pdf/.docx/.txt/.md/.json) / Paste & Preview -->
           <div class="card">
             <div class="card-head">
               <h3>Gửi đề lên Vux</h3>
-              <span class="badge badge-primary">.TXT / .MD / .JSON</span>
+              <span class="badge badge-primary">.PDF / .DOCX / .TXT / .MD / .JSON</span>
             </div>
-            <p class="muted">Kéo thả hoặc chọn file đề, hay dán văn bản (hỗ trợ 3 Phần Bộ GD&amp;ĐT), phân tích xem trước trước khi gửi lên Vux.</p>
+            <p class="muted">Kéo thả hoặc chọn file đề (.pdf có chữ, .docx, .txt, .md, .json), hay dán văn bản (hỗ trợ 3 Phần Bộ GD&amp;ĐT), phân tích xem trước trước khi gửi lên Vux.</p>
 
             <form id="formImportText" class="form-stack">
               <div id="importDropZone" class="file-upload-box">
-                <label class="btn btn-tonal btn-sm" for="importFileInput">📁 Chọn file (.txt, .md, .json)</label>
-                <input id="importFileInput" type="file" accept=".txt,.md,.json" class="is-hidden" />
+                <label class="btn btn-tonal btn-sm" for="importFileInput">📁 Chọn file (.pdf, .docx, .txt, .md, .json)</label>
+                <input id="importFileInput" type="file" accept=".pdf,.docx,.txt,.md,.json" class="is-hidden" />
                 <span id="importFileName" class="muted">Kéo thả file vào đây hoặc bấm chọn file</span>
               </div>
 

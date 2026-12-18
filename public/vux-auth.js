@@ -8,6 +8,7 @@ import { escapeHtml } from './math-render.js';
 const WEB_TOKEN_KEY = 'vux_auth_token';
 const WEB_OFFLINE_TOKEN_KEY = 'vux_web_auth_token_offline';
 const WEB_MODE_KEY = 'vux_web_runtime_mode';
+const WEB_MANUAL_OFFLINE_KEY = 'vux_web_manual_offline';
 const WEB_SERVER_URL_KEY = 'vux_web_server_url';
 
 const MINIAPP_OFFLINE_TOKEN_KEY = 'vux_auth_token_offline';
@@ -18,13 +19,30 @@ const QUICK_STUDENT_CREDS_PREFIX = 'vux_quick_student_creds_';
 
 let currentNeedsTeacherSetup = false;
 
+export function isWebManualOffline() {
+  try {
+    return localStorage.getItem(WEB_MANUAL_OFFLINE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setWebManualOffline(enabled) {
+  try {
+    if (enabled) localStorage.setItem(WEB_MANUAL_OFFLINE_KEY, '1');
+    else localStorage.removeItem(WEB_MANUAL_OFFLINE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function getQuickCredsKey(isAntigem) {
   const mode = getMiniAppRuntimeMode(isAntigem);
   const srv = mode === 'server' ? getRuntimeServerUrl(isAntigem) || 'sameorigin' : 'offline';
   return `${QUICK_STUDENT_CREDS_PREFIX}${isAntigem ? 'mini' : 'web'}_${mode}_${srv}`;
 }
 
-function getSavedQuickStudentCreds(isAntigem) {
+export function getSavedQuickStudentCreds(isAntigem) {
   try {
     const raw = localStorage.getItem(getQuickCredsKey(isAntigem));
     return raw ? JSON.parse(raw) : null;
@@ -33,7 +51,37 @@ function getSavedQuickStudentCreds(isAntigem) {
   }
 }
 
-function saveQuickStudentCreds(isAntigem, creds) {
+export function getAnySavedQuickStudentProfile(isAntigem) {
+  const exact = getSavedQuickStudentCreds(isAntigem);
+  if (exact?.fullName) {
+    return {
+      fullName: String(exact.fullName),
+      className: String(exact.className || ''),
+      studentCode: String(exact.studentCode || '')
+    };
+  }
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(QUICK_STUDENT_CREDS_PREFIX)) continue;
+      const raw = localStorage.getItem(k);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.fullName === 'string' && parsed.fullName.trim().length >= 2) {
+        return {
+          fullName: parsed.fullName.trim(),
+          className: String(parsed.className || ''),
+          studentCode: String(parsed.studentCode || '')
+        };
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+export function saveQuickStudentCreds(isAntigem, creds) {
   try {
     if (creds) localStorage.setItem(getQuickCredsKey(isAntigem), JSON.stringify(creds));
   } catch {
@@ -237,7 +285,9 @@ export function renderAuthTopbar(user, { isAntigem, miniAppMode, serverUrl } = {
     }
   }
 
-  btnChg?.classList.remove('is-hidden');
+  const isQuickStudent =
+    user.role === 'student' && getSavedQuickStudentCreds(isAntigem)?.username === user.username;
+  btnChg?.classList.toggle('is-hidden', isQuickStudent);
   if (btnSwitchRole) {
     btnSwitchRole.classList.remove('is-hidden');
     btnSwitchRole.textContent = user.role === 'teacher' ? '🎓 Vào làm bài (HS)' : '👨‍🏫 Chuyển Giáo viên';
@@ -353,7 +403,7 @@ export function showAuthScreen({
     gateSub.textContent = needsTeacherSetup ? 'Thiết lập tài khoản GV lần đầu' : 'Quản lý đề & bảng điểm';
   }
 
-  const savedCreds = getSavedQuickStudentCreds(isAntigem);
+  const savedCreds = getSavedQuickStudentCreds(isAntigem) || getAnySavedQuickStudentProfile(isAntigem);
   if (savedCreds) {
     const nameEl = document.querySelector('#quickStuFullName');
     const clsEl = document.querySelector('#quickStuClassName');
@@ -494,12 +544,14 @@ export function initAuthUI(ctx) {
   // Runtime Mode Switcher inside Auth Screen
   document.querySelector('#btnModeOffline')?.addEventListener('click', async () => {
     haptic('selection');
+    if (!isAntigem) setWebManualOffline(true);
     setRuntimeMode(isAntigem, 'offline');
     await onMiniAppModeChanged({ forceLogoutStateReset: true });
   });
 
   document.querySelector('#btnModeServer')?.addEventListener('click', async () => {
     haptic('selection');
+    if (!isAntigem) setWebManualOffline(false);
     setRuntimeMode(isAntigem, 'server');
     await onMiniAppModeChanged({ forceLogoutStateReset: true });
   });
@@ -512,6 +564,7 @@ export function initAuthUI(ctx) {
       if (!normalized && (isAntigem || isStaticWebHost())) {
         throw new Error('Vui lòng nhập URL máy chủ Vux (VD: https://your-vux-server.onrender.com hoặc http://192.168.1.10:3456).');
       }
+      if (!isAntigem) setWebManualOffline(false);
       setRuntimeServerUrl(isAntigem, normalized);
       setRuntimeMode(isAntigem, 'server');
       await onMiniAppModeChanged({ forceLogoutStateReset: true });
@@ -555,6 +608,7 @@ export function initAuthUI(ctx) {
   });
 
   document.querySelector('#modalModeOfflineBtn')?.addEventListener('click', async () => {
+    if (!isAntigem) setWebManualOffline(true);
     setRuntimeMode(isAntigem, 'offline');
     document.querySelector('#modalMiniAppServerUrl')?.blur();
     document.querySelector('#miniAppModeModal')?.classList.add('is-hidden');
@@ -581,6 +635,7 @@ export function initAuthUI(ctx) {
       if (!normalized && (isAntigem || isStaticWebHost())) {
         throw new Error('Vui lòng nhập URL máy chủ Vux.');
       }
+      if (!isAntigem) setWebManualOffline(false);
       setRuntimeServerUrl(isAntigem, normalized);
       setRuntimeMode(isAntigem, 'server');
       document.querySelector('#miniAppModeModal')?.classList.add('is-hidden');

@@ -36,6 +36,9 @@
   --success: var(--green);
   --warning: #d97706;
   --danger: var(--red);
+  --surface-alt: var(--surface-2);
+  --radius-md: 12px;
+  --text-muted: var(--muted);
 
   /* Typography, Radii & Elevation */
   --exam-font-size: 16px;
@@ -890,6 +893,24 @@ html[data-theme="dark"] .btn-green {
   border-color: var(--navy);
   box-shadow: 0 0 0 3px var(--blue-soft);
   outline: none;
+}
+
+.input-select.filter-sort-select {
+  width: auto;
+  min-width: 168px;
+  max-width: 220px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 560px) {
+  .search-input-wrap {
+    max-width: none;
+    flex: 1 1 100%;
+  }
+  .input-select.filter-sort-select {
+    flex: 1 1 100%;
+    max-width: none;
+  }
 }
 
 .input-textarea {
@@ -3575,6 +3596,93 @@ kbd {
 
   .toast-container {
     bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Multi-Source Importer Styles */
+.mt-xs { margin-top: 6px; }
+
+.source-sites-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.source-site-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  font-size: 0.84rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.source-site-chip.is-disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+.source-status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.source-result-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.source-result-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-alt);
+}
+
+.source-result-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.source-result-title {
+  font-weight: 600;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.source-result-url {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.attachment-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+@media (max-width: 640px) {
+  .source-result-item {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 

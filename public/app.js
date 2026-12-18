@@ -45,6 +45,11 @@ import {
   normalizeServerUrl,
   getSavedWebRuntimePreference,
   isStaticWebHost,
+  isWebManualOffline,
+  setWebManualOffline,
+  getAnySavedQuickStudentProfile,
+  getSavedQuickStudentCreds,
+  saveQuickStudentCreds,
   getStoredAuthToken,
   setStoredAuthToken,
   closeChangePasswordModal
@@ -125,7 +130,8 @@ const state = {
   pendingLaunchExamId: '',
   preferredAuthRole: 'student',
   lastSharePackageLink: '',
-  lastShareServerLink: ''
+  lastShareServerLink: '',
+  pendingImportSource: ''
 };
 
 let teacherCtrl = null;
@@ -200,6 +206,7 @@ async function apiRequest(method, path, body = null) {
       path === '/api/auth/login' ||
       path === '/api/auth/register' ||
       path === '/api/auth/setup-teacher' ||
+      path === '/api/auth/quick-student' ||
       path === '/api/auth/status';
 
     if (!isAuthMutation && (res.status === 401 || (res.status === 403 && /bị giáo viên khoá/i.test(err.message)))) {
@@ -311,8 +318,9 @@ function difficultyBadge(diff) {
 // ---------------------------------------------------------------------------
 function updateRuntimeBadge() {
   const el = $('#runtimeBadge');
-  if (!el) return;
   const mode = getMiniAppRuntimeMode(IS_ANTIGEM);
+  $('#webSourceServerNotice')?.classList.toggle('is-hidden', mode === 'server');
+  if (!el) return;
   if (!IS_ANTIGEM) {
     el.textContent =
       mode === 'offline'
@@ -442,6 +450,7 @@ async function initDeepLinksAndAutoDiscovery() {
     try {
       const normalized = normalizeServerUrl(srvParam);
       if (normalized) {
+        if (!IS_ANTIGEM) setWebManualOffline(false);
         setRuntimeServerUrl(IS_ANTIGEM, normalized);
         setRuntimeMode(IS_ANTIGEM, 'server');
       }
@@ -476,29 +485,47 @@ async function initDeepLinksAndAutoDiscovery() {
     !state.pendingSharedToken &&
     !IS_ANTIGEM &&
     isStaticWebHost() &&
-    !getSavedWebRuntimePreference() &&
-    !getRuntimeServerUrl(false)
+    !isWebManualOffline()
   ) {
+    let connectedViaDiscovery = false;
     try {
       const discRes = await fetch(`./server-discovery.json?t=${Date.now()}`, {
-        signal: AbortSignal.timeout(2500)
+        signal: AbortSignal.timeout(3500)
       });
       if (discRes.ok) {
         const disc = await discRes.json();
         const candidate = disc?.serverUrl ? normalizeServerUrl(disc.serverUrl) : '';
         if (candidate) {
           const healthRes = await fetch(`${candidate}/api/health`, {
-            signal: AbortSignal.timeout(2500)
+            signal: AbortSignal.timeout(5000)
           });
           const healthData = await healthRes.json().catch(() => null);
           if (healthRes.ok && healthData?.app === 'Vux') {
             setRuntimeServerUrl(false, candidate);
             setRuntimeMode(false, 'server');
+            connectedViaDiscovery = true;
           }
         }
       }
     } catch {
-      // fallback silently to standalone web mode
+      // discovery unreachable, inspect fallback below
+    }
+
+    if (!connectedViaDiscovery) {
+      const existingSrv = getRuntimeServerUrl(false);
+      if (existingSrv && /\.lhr\.life$/i.test(existingSrv)) {
+        try {
+          const prevRes = await fetch(`${existingSrv}/api/health`, { signal: AbortSignal.timeout(3000) });
+          const prevData = await prevRes.json().catch(() => null);
+          if (!prevRes.ok || prevData?.app !== 'Vux') {
+            setRuntimeServerUrl(false, '');
+            setRuntimeMode(false, 'offline');
+          }
+        } catch {
+          setRuntimeServerUrl(false, '');
+          setRuntimeMode(false, 'offline');
+        }
+      }
     }
   }
 }
@@ -585,7 +612,10 @@ async function processPendingSharedOrTargetExam() {
   }
 }
 
-async function checkAuthAndBoot({ preferredRole = state.preferredAuthRole || 'student' } = {}) {
+async function checkAuthAndBoot({
+  preferredRole = state.preferredAuthRole || 'student',
+  skipAutoQuickResume = false
+} = {}) {
   state.preferredAuthRole = preferredRole === 'teacher' ? 'teacher' : 'student';
   const mode = getMiniAppRuntimeMode(IS_ANTIGEM);
   const serverUrl = getRuntimeServerUrl(IS_ANTIGEM);
@@ -626,6 +656,47 @@ async function checkAuthAndBoot({ preferredRole = state.preferredAuthRole || 'st
     if (getStoredAuthToken(IS_ANTIGEM)) {
       setStoredAuthToken(IS_ANTIGEM, '');
     }
+
+    if (!skipAutoQuickResume && !IS_ANTIGEM && mode === 'server' && state.preferredAuthRole === 'student') {
+      const exactCreds = getSavedQuickStudentCreds(false);
+      const anyProfile = exactCreds || getAnySavedQuickStudentProfile(false);
+      if (anyProfile?.fullName) {
+        try {
+          const quickPayload = {
+            fullName: anyProfile.fullName,
+            className: anyProfile.className || '',
+            studentCode: anyProfile.studentCode || ''
+          };
+          if (exactCreds?.username && exactCreds?.quickKey) {
+            quickPayload.resumeUsername = exactCreds.username;
+            quickPayload.resumeQuickKey = exactCreds.quickKey;
+          }
+          const quickRes = await apiRequest('POST', '/api/auth/quick-student', quickPayload);
+          if (quickRes?.token && quickRes?.user) {
+            setStoredAuthToken(false, quickRes.token);
+            if (quickRes.quickCredentials?.username && quickRes.quickCredentials?.quickKey) {
+              saveQuickStudentCreds(false, {
+                username: quickRes.quickCredentials.username,
+                quickKey: quickRes.quickCredentials.quickKey,
+                fullName: quickRes.user.fullName,
+                className: quickRes.user.className || '',
+                studentCode: quickRes.user.studentCode || ''
+              });
+            }
+            state.user = quickRes.user;
+            hideAuthScreen();
+            applyRoleUI();
+            switchTab(state.activeTab || 'library');
+            await refreshState();
+            await processPendingSharedOrTargetExam();
+            return;
+          }
+        } catch {
+          // fall through to auth screen
+        }
+      }
+    }
+
     state.user = null;
     renderAuthTopbar(null, { isAntigem: IS_ANTIGEM, miniAppMode: mode, serverUrl });
     showAuthScreen({
@@ -639,7 +710,13 @@ async function checkAuthAndBoot({ preferredRole = state.preferredAuthRole || 'st
   } catch (err) {
     if (!IS_ANTIGEM && !getSavedWebRuntimePreference() && !serverUrl) {
       setRuntimeMode(false, 'offline');
-      return checkAuthAndBoot({ preferredRole: state.preferredAuthRole });
+      return checkAuthAndBoot({ preferredRole: state.preferredAuthRole, skipAutoQuickResume });
+    }
+    if (!IS_ANTIGEM && isStaticWebHost() && !isWebManualOffline() && /\.lhr\.life$/i.test(serverUrl || '')) {
+      setRuntimeServerUrl(false, '');
+      setRuntimeMode(false, 'offline');
+      showToast('Máy chủ tạm nghỉ — đang mở kho đề trên Web.', 'info');
+      return checkAuthAndBoot({ preferredRole: state.preferredAuthRole, skipAutoQuickResume });
     }
     state.user = null;
     renderAuthTopbar(null, { isAntigem: IS_ANTIGEM, miniAppMode: mode, serverUrl });
@@ -3127,6 +3204,141 @@ function renderImportPreview() {
   `;
 }
 
+async function fileToBase64(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const chunkSize = 0x8000;
+  const parts = [];
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    parts.push(String.fromCharCode(...bytes.subarray(i, i + chunkSize)));
+  }
+  return btoa(parts.join(''));
+}
+
+function renderSourceImportStatusBox(res) {
+  const box = $('#sourceImportStatusBox');
+  if (!box) return;
+  box.classList.remove('is-hidden');
+  const count = Array.isArray(res.questions) ? res.questions.length : 0;
+  const parserLabel =
+    res.parserUsed === 'ai-fallback' ? 'AI sắp xếp lại' : 'Bộ tách chuẩn Vux';
+  const fmtBadge = res.detectedFormat ? String(res.detectedFormat).toUpperCase() : 'HTML';
+  const warningsHtml =
+    Array.isArray(res.warnings) && res.warnings.length
+      ? `<div class="mt-xs muted">${res.warnings.map((w) => `• ${escapeHtml(String(w))}`).join('<br/>')}</div>`
+      : '';
+  const attachmentsHtml =
+    Array.isArray(res.attachments) && res.attachments.length
+      ? `<div class="attachment-chip-list">${res.attachments
+          .map(
+            (att) =>
+              `<button type="button" class="btn btn-tonal btn-sm" data-import-source-url="${escapeHtml(att.url || '')}">📄 Nhập tệp đính kèm: ${escapeHtml(att.title || 'Tài liệu')}</button>`
+          )
+          .join('')}</div>`
+      : '';
+
+  box.innerHTML = `
+    <div class="preview-alert is-ok">
+      <div>
+        <strong>✅ Đã tách ${count} câu hỏi</strong> · Định dạng: <strong>${escapeHtml(fmtBadge)}</strong> · Phương thức: <strong>${escapeHtml(parserLabel)}</strong>
+        ${res.sourceSite ? ` · Nguồn: <strong>${escapeHtml(res.sourceSite)}</strong>` : ''}
+      </div>
+      ${warningsHtml}
+      ${attachmentsHtml}
+      <div class="btn-row mt-xs">
+        <button type="button" id="btnScrollToImportPreview" class="btn btn-outline btn-sm">⬇️ Xem trước &amp; Gửi đề lên Vux</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderSourceSearchResults(data) {
+  const box = $('#sourceSearchResults');
+  if (!box) return;
+  box.classList.remove('is-hidden');
+
+  const statuses = Array.isArray(data?.siteStatuses) ? data.siteStatuses : [];
+  const results = Array.isArray(data?.results) ? data.results : [];
+
+  const statusHtml = statuses.length
+    ? `<div class="source-status-pills">${statuses
+        .map((st) => {
+          const cls = st.ok ? (st.count > 0 ? 'badge-success' : 'badge-muted') : 'badge-danger';
+          const titleAttr = st.note ? ` title="${escapeHtml(st.note)}"` : '';
+          return `<span class="badge ${cls}"${titleAttr}>${escapeHtml(st.name || st.siteId)}: ${st.ok ? `${st.count} đề` : 'Không khả dụng'}</span>`;
+        })
+        .join('')}</div>`
+    : '';
+
+  if (!results.length) {
+    box.innerHTML = `${statusHtml}<div class="preview-alert is-warn">Chưa tìm thấy đề phù hợp từ các nguồn đã chọn. Bạn có thể đổi từ khóa ngắn hơn (VD: "vật lý 12") hoặc dán trực tiếp link bài đề ở khung bên trái.</div>`;
+    return;
+  }
+
+  const listHtml = results
+    .map(
+      (item) => `
+      <div class="source-result-item">
+        <div class="source-result-meta">
+          <div class="source-result-title">${escapeHtml(item.title || 'Đề thi Vật lý')}</div>
+          <div class="source-result-url">
+            <span class="badge badge-muted">${escapeHtml(item.siteName || item.siteId || '')}</span>
+            <span>${escapeHtml(item.url || '')}</span>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-import-source-url="${escapeHtml(item.url || '')}">📥 Nhập đề này</button>
+      </div>`
+    )
+    .join('');
+
+  box.innerHTML = `${statusHtml}<div class="source-result-list">${listHtml}</div>`;
+}
+
+async function importFromExternalUrl(rawUrl, btnEl = null) {
+  const cleanUrl = String(rawUrl || '').trim();
+  if (!cleanUrl) {
+    showToast('Vui lòng nhập link đề thi hoặc file PDF/DOCX.', 'error');
+    return;
+  }
+  const origText = btnEl ? btnEl.textContent : '';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = '⏳ Đang tải & tách đề...';
+  }
+  try {
+    const level = $('#sourceUrlLevel')?.value || $('#importLevel')?.value || 'cap3';
+    const useAiFallback = $('#sourceUseAiFallback')?.checked !== false;
+    const res = await apiRequest('POST', '/api/exams/import-url', {
+      url: cleanUrl,
+      level,
+      useAiFallback,
+      ...buildAiUiPayload({ includeKeyOnlyIfTyped: true })
+    });
+
+    if ($('#importTitle') && res.title) $('#importTitle').value = res.title;
+    if ($('#importLevel') && ['cap2', 'cap3', 'daihoc'].includes(level)) $('#importLevel').value = level;
+    if ($('#importBody')) $('#importBody').value = res.editableText || '';
+    state.pendingImportSource = res.sourceLabel || `Online · ${res.sourceSite || 'Web'} (${cleanUrl})`;
+
+    renderSourceImportStatusBox(res);
+    renderImportPreview();
+    haptic('success');
+    showToast(`Đã tách ${res.questions?.length || 0} câu từ ${res.sourceSite || 'nguồn web'}. Kiểm tra lại rồi bấm Gửi đề lên Vux.`, 'success');
+    $('#importPreviewBox')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch (err) {
+    const statusBox = $('#sourceImportStatusBox');
+    if (statusBox) {
+      statusBox.classList.remove('is-hidden');
+      statusBox.innerHTML = `<div class="preview-alert is-error">${escapeHtml(err.message || 'Không tải được đề từ link này.')}</div>`;
+    }
+    showToast(err.message, 'error');
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = origText;
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Refresh State & Event Listeners
 // ---------------------------------------------------------------------------
@@ -3354,6 +3566,68 @@ function setupEventListeners() {
     }
   });
 
+  // Multi-Source Web Search & Link / PDF / DOCX Importer
+  $('#btnSwitchToServerFromOnline')?.addEventListener('click', () => {
+    $('#btnMiniAppModeTop')?.click();
+  });
+
+  $('#formImportUrl')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const url = $('#sourceUrlInput')?.value.trim() || '';
+    await importFromExternalUrl(url, $('#btnImportFromUrl'));
+  });
+
+  $('#formSearchSources')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const query = $('#sourceSearchQuery')?.value.trim() || '';
+    if (!query) {
+      showToast('Vui lòng nhập từ khóa tìm kiếm đề.', 'error');
+      return;
+    }
+    const sites = $$('#sourceSiteCheckboxes input[name="sourceSite"]:checked').map((el) => el.value);
+    const btn = $('#btnSearchSources');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Đang tìm...';
+    }
+    try {
+      const data = await apiRequest('POST', '/api/exams/search-sources', { query, sites });
+      renderSourceSearchResults(data);
+    } catch (err) {
+      const box = $('#sourceSearchResults');
+      if (box) {
+        box.classList.remove('is-hidden');
+        box.innerHTML = `<div class="preview-alert is-error">${escapeHtml(err.message || 'Lỗi tìm kiếm nguồn đề.')}</div>`;
+      }
+      showToast(err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Tìm đề';
+      }
+    }
+  });
+
+  $('#sourceSearchResults')?.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-import-source-url]');
+    if (!btn) return;
+    const url = btn.dataset.importSourceUrl || '';
+    if ($('#sourceUrlInput')) $('#sourceUrlInput').value = url;
+    await importFromExternalUrl(url, btn);
+  });
+
+  $('#sourceImportStatusBox')?.addEventListener('click', async (e) => {
+    if (e.target.closest('#btnScrollToImportPreview')) {
+      $('#importPreviewBox')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    const btn = e.target.closest('[data-import-source-url]');
+    if (!btn) return;
+    const url = btn.dataset.importSourceUrl || '';
+    if ($('#sourceUrlInput')) $('#sourceUrlInput').value = url;
+    await importFromExternalUrl(url, btn);
+  });
+
   // Upload File / Paste Import Form
   const impCfgWrap = $('#importTestConfigWrap');
   if (impCfgWrap) impCfgWrap.innerHTML = renderTestConfigFieldsHtml('impTest', {}, 'open');
@@ -3366,8 +3640,43 @@ function setupEventListeners() {
     const nameLbl = $('#importFileName');
     if (nameLbl) nameLbl.textContent = file.name;
     try {
+      const isBinaryDoc =
+        /\.(pdf|docx?)$/i.test(file.name) ||
+        file.type === 'application/pdf' ||
+        String(file.type || '').includes('wordprocessingml') ||
+        file.type === 'application/msword';
+
+      if (isBinaryDoc) {
+        if (file.size > 15 * 1024 * 1024) {
+          throw new Error('Dung lượng file vượt quá giới hạn 15 MB.');
+        }
+        if (nameLbl) nameLbl.textContent = `⏳ Đang đọc ${file.name}...`;
+        const dataBase64 = await fileToBase64(file);
+        const level = $('#importLevel')?.value || 'cap3';
+        const res = await apiRequest('POST', '/api/exams/parse-file', {
+          fileName: file.name,
+          mimeType: file.type || '',
+          dataBase64,
+          level,
+          useAiFallback: $('#sourceUseAiFallback')?.checked !== false,
+          ...buildAiUiPayload({ includeKeyOnlyIfTyped: true })
+        });
+        if (nameLbl) nameLbl.textContent = file.name;
+        if ($('#importTitle') && res.title && !$('#importTitle').value.trim()) {
+          $('#importTitle').value = res.title;
+        }
+        if ($('#importBody')) $('#importBody').value = res.editableText || '';
+        state.pendingImportSource = res.sourceLabel || `File · ${file.name}`;
+        renderSourceImportStatusBox(res);
+        renderImportPreview();
+        haptic('success');
+        showToast(`Đã tách ${res.questions?.length || 0} câu hỏi từ "${file.name}".`, 'success');
+        return;
+      }
+
       const content = await file.text();
       $('#importBody').value = content;
+      state.pendingImportSource = `File · ${file.name}`;
       const baseName = file.name.replace(/\.(txt|md|json)$/i, '').trim();
       if (/\.json$/i.test(file.name)) {
         try {
@@ -3389,6 +3698,7 @@ function setupEventListeners() {
       renderImportPreview();
       showToast(`Đã đọc file "${file.name}".`, 'success');
     } catch (err) {
+      if (nameLbl) nameLbl.textContent = file.name;
       showToast(`Không đọc được file: ${err.message}`, 'error');
     }
   }
@@ -3433,6 +3743,7 @@ function setupEventListeners() {
   $('#btnPreviewImport')?.addEventListener('click', renderImportPreview);
 
   $('#btnFillSampleImport')?.addEventListener('click', () => {
+    state.pendingImportSource = '';
     $('#importTitle').value = 'Đề ôn tập Chuẩn THPT QG (3 Phần)';
     $('#importBody').value = `PHẦN I
 Câu 1: Trong hệ SI, đơn vị đo độ lớn cảm ứng từ $B$ là:
@@ -3465,7 +3776,8 @@ Câu 1: Chất phóng xạ có chu kì bán rã $T = 8\\text{ ngày}$, khối l�
         title: $('#importTitle').value.trim(),
         level: $('#importLevel').value,
         kind,
-        text: $('#importBody').value
+        text: $('#importBody').value,
+        ...(state.pendingImportSource ? { source: state.pendingImportSource } : {})
       };
       if (durVal !== '') {
         const dur = Number(durVal);
@@ -3481,6 +3793,7 @@ Câu 1: Chất phóng xạ có chu kì bán rã $T = 8\\text{ ngày}$, khối l�
       }
 
       const { exam } = await apiRequest('POST', '/api/exams/import-text', payload);
+      state.pendingImportSource = '';
       state.exams.unshift(exam);
       state.libraryPage = 1;
       renderExamList();
@@ -4025,13 +4338,13 @@ async function bootstrap() {
     onLogoutComplete: async () => {
       closeChangePasswordModal();
       resetUserSessionState();
-      await checkAuthAndBoot({ preferredRole: 'student' });
+      await checkAuthAndBoot({ preferredRole: 'student', skipAutoQuickResume: true });
     },
     onSwitchRoleRequested: async () => {
       const targetRole = state.user?.role === 'teacher' ? 'student' : 'teacher';
       closeChangePasswordModal();
       resetUserSessionState();
-      await checkAuthAndBoot({ preferredRole: targetRole });
+      await checkAuthAndBoot({ preferredRole: targetRole, skipAutoQuickResume: true });
     },
     onMiniAppModeChanged: async ({ forceLogoutStateReset = false } = {}) => {
       if (forceLogoutStateReset) {

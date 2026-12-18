@@ -2543,3 +2543,206 @@ export function generateExam({
     questions
   };
 }
+
+export const CURATED_WEB_EXAM_SPECS = [
+  // 3 Open Teacher Tests
+  {
+    scheduleTag: 'web-test-ly11-hk1',
+    title: 'Kiểm tra định kỳ Vật lí 11 · Dao động, Sóng & Điện trường (GDPT 2018)',
+    level: 'cap3',
+    topicId: 'cap3-daodong',
+    format: 'mixed',
+    count: 12,
+    durationMinutes: 25,
+    source: 'Đề kiểm tra Giáo viên Vux',
+    kind: 'test',
+    status: 'open',
+    createdByRole: 'teacher',
+    testConfig: { maxAttempts: 3, allowedClasses: [], accessCode: '', showSolutionsAfterSubmit: true }
+  },
+  {
+    scheduleTag: 'web-test-ly12-nhiet-khi',
+    title: 'Kiểm tra giữa kỳ Vật lí 12 · Vật lí Nhiệt & Khí lí tưởng (GDPT 2018)',
+    level: 'cap3',
+    topicId: 'cap3-nhiet12',
+    format: 'mixed',
+    count: 12,
+    durationMinutes: 25,
+    source: 'Đề kiểm tra Giáo viên Vux',
+    kind: 'test',
+    status: 'open',
+    createdByRole: 'teacher',
+    testConfig: { maxAttempts: 3, allowedClasses: [], accessCode: '', showSolutionsAfterSubmit: true }
+  },
+  {
+    scheduleTag: 'web-test-thpt2025-01',
+    title: 'Thi thử Tốt nghiệp THPT Quốc gia · Đề chính thức số 01 (28 câu · 50 phút)',
+    level: 'cap3',
+    topicId: 'all',
+    format: 'thpt2025',
+    count: 28,
+    durationMinutes: 50,
+    source: 'Đề kiểm tra Chuẩn Bộ GD&ĐT',
+    kind: 'test',
+    status: 'open',
+    createdByRole: 'teacher',
+    testConfig: { maxAttempts: 3, allowedClasses: [], accessCode: '', showSolutionsAfterSubmit: true }
+  },
+  // 9 Curated Practice Exams
+  {
+    scheduleTag: 'web-prac-thpt2025-02',
+    title: 'Đề ôn luyện Tốt nghiệp THPT Quốc gia · Đề số 02 (28 câu · 3 Phần Bộ GD&ĐT)',
+    level: 'cap3',
+    topicId: 'all',
+    format: 'thpt2025',
+    count: 28,
+    durationMinutes: 50,
+    source: 'Kho đề chuẩn Vux',
+    kind: 'practice',
+    status: 'published',
+    createdByRole: 'system'
+  },
+  {
+    scheduleTag: 'web-prac-ly12-tutruong',
+    title: 'Chuyên đề Vật lí 12 · Từ trường, Cảm ứng điện từ & Điện xoay chiều',
+    level: 'cap3',
+    topicId: 'cap3-dienxc',
+    format: 'mixed',
+    count: 12,
+    durationMinutes: 30,
+    source: 'Kho đề chuẩn Vux',
+    kind: 'practice',
+    status: 'published',
+    createdByRole: 'system'
+  },
+  {
+    scheduleTag: 'web-prac-ly12-hatnhan',
+    title: 'Chuyên đề Vật lí 12 · Vật lí Hạt nhân & Phóng xạ',
+    level: 'cap3',
+    topicId: 'cap3-hatnhan',
+    format: 'mixed',
+    count: 12,
+    durationMinutes: 30,
+    source: 'Kho đề chuẩn Vux',
+    kind: 'practice',
+    status: 'published',
+    createdByRole: 'system'
+  },
+  {
+    scheduleTag: 'web-prac-ly12-khi',
+    title: 'Chuyên đề Vật lí 12 · Khí lí tưởng & Phương trình Clapeyron',
+    level: 'cap3',
+    topicId: 'cap3-khi12',
+    format: 'mixed',
+    count: 12,
+    durationMinutes: 30,
+    source: 'Kho đề chuẩn Vux',
+    kind: 'practice',
+    status: 'published',
+    createdByRole: 'system'
+  },
+  {
+    scheduleTag: 'web-prac-ly11-dientruong',
+    title: 'Chuyên đề Vật lí 11 · Điện trường, Tụ điện & Dòng điện không đổi',
+    level: 'cap3',
+    topicId: 'cap3-dientu11',
+    format: 'mixed',
+    count: 12,
+    durationMinutes: 30,
+    source: 'Kho đề chuẩn Vux',
+    kind: 'practice',
+    status: 'published',
+    createdByRole: 'system'
+  },
+  {
+    scheduleTag: 'web-prac-ly11-song',
+    title: 'Chuyên đề Vật lí 11 · Sóng cơ, Sóng dừng & Giao thoa ánh sáng',
+    level: 'cap3',
+    topicId: 'cap3-song',
+    format: 'mixed',
+    count: 12,
+    durationMinutes: 30,
+    source: 'Kho đề chuẩn Vux',
+    kind: 'practice',
+    status: 'published',
+    createdByRole: 'system'
+  },
+  {
+    scheduleTag: 'web-prac-ly10-donghoc',
+    title: 'Chuyên đề Vật lí 10 · Động học, Động lực học & Định luật Bảo toàn',
+    level: 'cap3',
+    topicId: 'cap3-donghoc',
+    format: 'mixed',
+    count: 12,
+    durationMinutes: 30,
+    source: 'Kho đề chuẩn Vux',
+    kind: 'practice',
+    status: 'published',
+    createdByRole: 'system'
+  },
+  {
+    scheduleTag: 'web-prac-thcs-chuyen10',
+    title: 'Ôn thi vào 10 Chuyên Lý (THCS) · Cơ – Nhiệt – Điện – Quang nâng cao',
+    level: 'cap2',
+    topicId: 'cap2-chuyen10',
+    format: 'mixed',
+    count: 12,
+    durationMinutes: 30,
+    source: 'Kho đề chuẩn Vux',
+    kind: 'practice',
+    status: 'published',
+    createdByRole: 'system'
+  },
+  {
+    scheduleTag: 'web-prac-daihoc',
+    title: 'Vật lý Đại cương & Lượng tử (Đại học) · Maxwell, Lượng tử & Tương đối hẹp',
+    level: 'daihoc',
+    topicId: 'all',
+    format: 'mixed',
+    count: 10,
+    durationMinutes: 25,
+    source: 'Kho đề chuẩn Vux',
+    kind: 'practice',
+    status: 'published',
+    createdByRole: 'system'
+  }
+];
+
+/**
+ * Inserts missing curated exams (preserving existing scheduleTags and ordering).
+ */
+export function upsertCuratedWebExams(existingExams = [], normalizeExamFn = (e) => e) {
+  const existingTags = new Set((existingExams || []).map((e) => e?.scheduleTag).filter(Boolean));
+  const added = [];
+  for (const spec of CURATED_WEB_EXAM_SPECS) {
+    if (existingTags.has(spec.scheduleTag)) continue;
+    const raw = generateExam({
+      title: spec.title,
+      level: spec.level,
+      topicId: spec.topicId,
+      format: spec.format,
+      count: spec.count,
+      durationMinutes: spec.durationMinutes,
+      source: spec.source,
+      scheduleTag: spec.scheduleTag
+    });
+    const normalized = normalizeExamFn(
+      {
+        ...raw,
+        kind: spec.kind,
+        status: spec.status,
+        createdByRole: spec.createdByRole,
+        testConfig: spec.testConfig
+      },
+      {
+        kind: spec.kind,
+        status: spec.status,
+        createdBy: null,
+        createdByRole: spec.createdByRole,
+        testConfig: spec.testConfig
+      }
+    );
+    added.push(normalized);
+  }
+  return { exams: [...added, ...(existingExams || [])], addedCount: added.length };
+}
