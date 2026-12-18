@@ -1,0 +1,19 @@
+{
+  "name": "Vux",
+  "short_name": "Vux",
+  "description": "Vux — Hệ thống học, ôn tập và kiểm tra Vật lý chuẩn Bộ GD&ĐT (GDPT 2018 · 28 câu 50 phút 3 Phần)",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f7fc",
+  "theme_color": "#1e3a8a",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

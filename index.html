@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <title>Vux · Học &amp; Kiểm tra Vật lý chuẩn GDPT 2018</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <link rel="stylesheet" href="/_antigem/ui.css" onerror="this.remove()" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Sticky Glass Top Header -->
+    <header class="topbar no-print">
+      <div class="topbar-brand">
+        <div class="brand-logo" aria-hidden="true">
+          <img src="icon.png" alt="" class="brand-logo-img" />
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1 class="brand-title">Vux</h1>
+            <span class="brand-pill">GDPT 2018</span>
+          </div>
+          <p class="brand-sub" id="runtimeBadge">Hệ thống học &amp; kiểm tra Vật lý GDPT 2018</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div id="userBadgePill" class="user-badge-pill is-hidden"></div>
+        <button type="button" id="btnMiniAppModeTop" class="btn btn-tonal btn-sm" title="Chuyển chế độ Web Độc lập / Server Vux">⚡ Web Độc lập</button>
+        <button type="button" id="btnOpenShortcutsModal" class="btn btn-icon btn-sm" title="Phím tắt &amp; Hướng dẫn nhanh" aria-label="Phím tắt và hướng dẫn">⌨️</button>
+        <button type="button" id="btnOpenChangePassword" class="btn btn-outline btn-sm is-hidden" title="Đổi mật khẩu">🔑 Đổi MK</button>
+        <button type="button" id="btnSwitchRoleQuick" class="btn btn-tonal btn-sm is-hidden" title="Chuyển nhanh vai trò Học sinh / Giáo viên">🔄 Đổi vai trò</button>
+        <button type="button" id="btnLogout" class="btn btn-text btn-sm is-hidden" title="Đăng xuất">Đăng xuất</button>
+        <button type="button" id="btnThemeToggle" class="btn btn-icon" title="Đổi giao diện Sáng / Tối" aria-label="Đổi giao diện Sáng Tối">
+          🌓
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Navigation Tabs (Desktop Segmented + Mobile Sticky Bottom Nav) -->
+    <nav class="main-nav no-print is-hidden" id="mainNav" aria-label="Điều hướng chính">
+      <button type="button" class="nav-tab is-active" data-tab="library">
+        <span class="nav-tab-ico" aria-hidden="true">📚</span>
+        <span class="nav-tab-lbl">Kho đề &amp; Ôn tập</span>
+        <span class="tab-count" id="badgeExamCount">0</span>
+      </button>
+      <button type="button" class="nav-tab is-hidden" data-tab="generate" data-role="teacher">
+        <span class="nav-tab-ico" aria-hidden="true">✍️</span>
+        <span class="nav-tab-lbl">Tạo đề</span>
+      </button>
+      <button type="button" class="nav-tab is-hidden" data-tab="online" data-role="teacher">
+        <span class="nav-tab-ico" aria-hidden="true">✨</span>
+        <span class="nav-tab-lbl">Gửi đề &amp; Nguồn mở</span>
+      </button>
+      <button type="button" class="nav-tab is-hidden" data-tab="teacher-tests" data-role="teacher">
+        <span class="nav-tab-ico" aria-hidden="true">📝</span>
+        <span class="nav-tab-lbl">Kiểm tra</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="stats">
+        <span class="nav-tab-ico" aria-hidden="true">📊</span>
+        <span class="nav-tab-lbl">Thống kê</span>
+      </button>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="main-content">
+      <!-- AUTH SCREEN -->
+      <section id="view-auth" class="tab-panel is-hidden">
+        <div class="auth-shell">
+          <div class="auth-grid">
+            <!-- Left Feature Showcase -->
+            <aside class="auth-showcase vg-mh">
+              <div class="vg-mh-main">
+                <div class="vg-mh-badge">
+                  <span class="vg-dot" aria-hidden="true"></span>
+                  <span>Vux · Nền tảng Vật lý chuẩn Bộ GD&amp;ĐT</span>
+                </div>
+                <h2 class="vg-mh-title">Chinh phục Vật lý cùng <span class="vg-highlight">Vux</span></h2>
+                <p class="vg-mh-desc">Hệ thống học tập, tự tạo đề &amp; kiểm tra trực tuyến chuẩn cấu trúc GDPT 2018 — mượt mà từ máy tính, điện thoại đến Mini App.</p>
+
+                <ul class="auth-feature-list">
+                  <li>
+                    <span class="auth-feature-ico" aria-hidden="true">🎯</span>
+                    <div>
+                      <strong>Chuẩn 28 câu · 3 Phần · 50 phút</strong>
+                      <span>Phần I (18 TN), Phần II (4 Đúng/Sai bậc thang), Phần III (6 Trả lời ngắn phiếu tô).</span>
+                    </div>
+                  </li>
+                  <li>
+                    <span class="auth-feature-ico" aria-hidden="true">🔒</span>
+                    <div>
+                      <strong>Kiểm tra bảo mật &amp; Định danh HS</strong>
+                      <span>Ẩn đáp án tới khi nộp, giới hạn lượt, hẹn giờ mở/đóng, mã lớp và xuất bảng điểm CSV.</span>
+                    </div>
+                  </li>
+                  <li>
+                    <span class="auth-feature-ico" aria-hidden="true">⚡</span>
+                    <div>
+                      <strong>Chạy Web độc lập hoặc Server LAN</strong>
+                      <span>Luyện thi ngay trên trình duyệt không cần cài đặt hoặc kết nối máy chủ lớp học.</span>
+                    </div>
+                  </li>
+                </ul>
+              </div>
+            </aside>
+
+            <!-- Right Interactive Auth Column -->
+            <div class="auth-forms-col">
+              <!-- Runtime Mode Selector (Standalone Web / Offline vs Server Vux) -->
+              <div id="miniAppModeCard" class="card mb-md">
+                <div class="card-head">
+                  <h3 id="miniAppModeTitle">Chế độ chạy Vux</h3>
+                  <span class="badge badge-primary">2 chế độ</span>
+                </div>
+                <div class="mode-switch-pills">
+                  <button type="button" id="btnModeOffline" class="chip is-selected">⚡ Web Độc lập (Lưu cục bộ)</button>
+                  <button type="button" id="btnModeServer" class="chip">🖥️ Kết nối Server Vux</button>
+                </div>
+                <p id="miniAppModeHint" class="muted mt-sm"></p>
+                <div id="miniAppServerConfig" class="is-hidden mt-sm">
+                  <form id="formMiniAppServer" class="field-row" style="align-items:flex-end;">
+                    <label class="field" style="flex:1 1 220px;">
+                      <span>URL Server Vux (VD: http://192.168.1.10:3456)</span>
+                      <input id="miniAppServerUrl" type="url" class="input-text" placeholder="http://192.168.1.10:3456" />
+                    </label>
+                    <button type="submit" id="btnConnectMiniAppServer" class="btn btn-primary btn-sm">Kết nối Server</button>
+                  </form>
+                </div>
+              </div>
+
+              <div id="authServerStatusMsg" class="auth-alert is-error is-hidden"></div>
+
+              <div id="sharedInviteBanner" class="draft-resume-banner is-hidden mb-md">
+                <div class="draft-resume-text">
+                  <span class="badge badge-primary">📩 Đề được giáo viên giao</span>
+                  <strong id="sharedInviteTitle">Đề thi Vật lý</strong>
+                  <span class="muted">Nhập Họ tên &amp; Lớp bên dưới để nhận đề và bắt đầu làm bài ngay.</span>
+                </div>
+              </div>
+
+              <!-- Dual Role Gateway (Student vs Teacher) -->
+              <div id="authRoleSwitch" class="auth-role-switch mb-md">
+                <button type="button" class="role-gate-btn is-active" id="btnGateStudent" data-auth-role="student">
+                  <strong>🎓 Tôi là Học sinh</strong>
+                  <span>Vào làm bài &amp; ôn tập ngay</span>
+                </button>
+                <button type="button" class="role-gate-btn" id="btnGateTeacher" data-auth-role="teacher">
+                  <strong>👨‍🏫 Tôi là Giáo viên</strong>
+                  <span id="gateTeacherSub">Quản lý đề &amp; bảng điểm</span>
+                </button>
+              </div>
+
+              <!-- Quick 1-Tap Student Entry Card -->
+              <div id="quickStudentCard" class="card auth-card mb-md">
+                <div class="card-head">
+                  <h3>Vào làm bài nhanh (Học sinh)</h3>
+                  <span class="badge badge-success">Không cần tạo GV trước</span>
+                </div>
+                <p class="muted">Điền họ tên &amp; lớp để bắt đầu làm đề kiểm tra hoặc ôn tập ngay lập tức.</p>
+                <form id="formQuickStudent" class="form-stack">
+                  <label class="field">
+                    <span>Họ và tên Học sinh</span>
+                    <input id="quickStuFullName" type="text" class="input-text" placeholder="VD: Nguyễn Văn An" required />
+                  </label>
+                  <div class="field-row">
+                    <label class="field">
+                      <span>Lớp</span>
+                      <input id="quickStuClassName" type="text" class="input-text" placeholder="VD: 12A1" />
+                    </label>
+                    <label class="field">
+                      <span>Mã học sinh (tuỳ chọn)</span>
+                      <input id="quickStuCode" type="text" class="input-text" placeholder="VD: HS001" />
+                    </label>
+                  </div>
+                  <div id="quickStuError" class="auth-alert is-error is-hidden"></div>
+                  <button type="submit" class="btn btn-green">🚀 Vào làm bài ngay</button>
+                </form>
+              </div>
+
+              <!-- First-time Teacher Setup Card -->
+              <div id="authSetupCard" class="card auth-card is-hidden">
+                <div class="card-head">
+                  <h3>Khởi tạo tài khoản Giáo viên đầu tiên</h3>
+                  <span class="badge badge-gold">Thiết lập lần đầu</span>
+                </div>
+                <p class="muted">Hệ thống chưa có tài khoản Giáo viên. Hãy tạo tài khoản Giáo viên để bắt đầu quản lý kho đề, tạo bài kiểm tra và theo dõi học sinh.</p>
+                <form id="formSetupTeacher" class="form-stack">
+                  <label class="field">
+                    <span>Tên đăng nhập (ít nhất 3 ký tự, không dấu cách)</span>
+                    <input id="setupTeacherUsername" type="text" class="input-text" autocomplete="username" placeholder="VD: giaovien_ly" required />
+                  </label>
+                  <label class="field">
+                    <span>Họ và tên Giáo viên</span>
+                    <input id="setupTeacherName" type="text" class="input-text" placeholder="VD: Thầy Nguyễn Văn A" required />
+                  </label>
+                  <div class="field-row">
+                    <label class="field">
+                      <span>Mật khẩu (tối thiểu 4 ký tự)</span>
+                      <div class="input-password-wrap">
+                        <input id="setupTeacherPassword" type="password" class="input-text" autocomplete="new-password" required />
+                        <button type="button" class="pwd-toggle-btn" data-toggle-pwd="setupTeacherPassword" aria-label="Hiện hoặc ẩn mật khẩu" aria-pressed="false">👁️</button>
+                      </div>
+                    </label>
+                    <label class="field">
+                      <span>Xác nhận mật khẩu</span>
+                      <div class="input-password-wrap">
+                        <input id="setupTeacherPasswordConfirm" type="password" class="input-text" autocomplete="new-password" required />
+                        <button type="button" class="pwd-toggle-btn" data-toggle-pwd="setupTeacherPasswordConfirm" aria-label="Hiện hoặc ẩn mật khẩu" aria-pressed="false">👁️</button>
+                      </div>
+                    </label>
+                  </div>
+                  <div id="setupTeacherError" class="auth-alert is-error is-hidden"></div>
+                  <button type="submit" class="btn btn-primary">✨ Khởi tạo tài khoản Giáo viên</button>
+                </form>
+              </div>
+
+              <!-- Login / Student Registration Card -->
+              <div id="authTabsCard" class="card auth-card is-hidden">
+                <div class="auth-tabs" role="tablist">
+                  <button type="button" class="auth-tab is-active" data-auth-tab="login">Đăng nhập</button>
+                  <button type="button" class="auth-tab" data-auth-tab="register">Đăng ký Học sinh</button>
+                </div>
+
+                <!-- Login Form -->
+                <form id="formLogin" class="form-stack">
+                  <label class="field">
+                    <span>Tên đăng nhập</span>
+                    <input id="loginUsername" type="text" class="input-text" autocomplete="username" placeholder="Nhập tên đăng nhập..." required />
+                  </label>
+                  <label class="field">
+                    <span>Mật khẩu</span>
+                    <div class="input-password-wrap">
+                      <input id="loginPassword" type="password" class="input-text" autocomplete="current-password" placeholder="Nhập mật khẩu..." required />
+                      <button type="button" class="pwd-toggle-btn" data-toggle-pwd="loginPassword" aria-label="Hiện hoặc ẩn mật khẩu" aria-pressed="false">👁️</button>
+                    </div>
+                  </label>
+                  <div id="loginError" class="auth-alert is-error is-hidden"></div>
+                  <button type="submit" class="btn btn-primary">Đăng nhập Vux</button>
+                </form>
+
+                <!-- Student Register Form -->
+                <form id="formRegisterStudent" class="form-stack is-hidden">
+                  <div class="field-row">
+                    <label class="field">
+                      <span>Tên đăng nhập (≥3 ký tự)</span>
+                      <input id="regUsername" type="text" class="input-text" autocomplete="username" placeholder="VD: hs_an12a1" required />
+                    </label>
+                    <label class="field">
+                      <span>Mật khẩu (≥4 ký tự)</span>
+                      <div class="input-password-wrap">
+                        <input id="regPassword" type="password" class="input-text" autocomplete="new-password" placeholder="Tối thiểu 4 ký tự" required />
+                        <button type="button" class="pwd-toggle-btn" data-toggle-pwd="regPassword" aria-label="Hiện hoặc ẩn mật khẩu" aria-pressed="false">👁️</button>
+                      </div>
+                    </label>
+                  </div>
+                  <label class="field">
+                    <span>Họ và tên Học sinh</span>
+                    <input id="regFullName" type="text" class="input-text" placeholder="VD: Nguyễn Văn An" required />
+                  </label>
+                  <div class="field-row">
+                    <label class="field">
+                      <span>Lớp</span>
+                      <input id="regClassName" type="text" class="input-text" placeholder="VD: 12A1" />
+                    </label>
+                    <label class="field">
+                      <span>Mã học sinh</span>
+                      <input id="regStudentCode" type="text" class="input-text" placeholder="VD: HS001" />
+                    </label>
+                  </div>
+                  <div id="regError" class="auth-alert is-error is-hidden"></div>
+                  <button type="submit" class="btn btn-green">🎓 Đăng ký tài khoản Học sinh</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 1: LIBRARY (Practice + Teacher Tests) -->
+      <section id="tab-library" class="tab-panel">
+        <!-- Active Draft Resume Banner (Dynamic) -->
+        <div id="activeDraftBanner" class="draft-resume-banner is-hidden mb-md">
+          <div class="draft-resume-text">
+            <span class="badge badge-gold">📌 Đang làm dở</span>
+            <strong id="activeDraftTitle">Đề thi Vật lý</strong>
+            <span class="muted" id="activeDraftInfo"></span>
+          </div>
+          <button type="button" id="btnResumeActiveDraft" class="btn btn-gold btn-sm">▶ Làm tiếp ngay</button>
+        </div>
+
+        <!-- Hero Banner -->
+        <div class="vg-mh">
+          <div class="vg-mh-main">
+            <div class="vg-mh-badge">
+              <span class="vg-dot" aria-hidden="true"></span>
+              <span>Vux · Ôn thi chuẩn Bộ GD&amp;ĐT · GDPT 2018</span>
+            </div>
+            <h2 class="vg-mh-title">Kho đề <span class="vg-highlight">Vật Lí THPT QG</span> &amp; Chuyên đề</h2>
+            <p class="vg-mh-desc" id="libraryHeroDesc">Làm bài thoải mái theo cấu trúc 3 Phần (Thang 10,0đ) hoặc thử sức bấm giờ 50 phút thi như thật.</p>
+            <div class="vg-mh-stats">
+              <span class="vg-stat-chip" id="heroStatExams">📚 0 đề ôn tập</span>
+              <span class="vg-stat-chip" id="heroStatTests">📝 0 bài kiểm tra</span>
+              <span class="vg-stat-chip" id="heroStatAvg">⭐ TB: —</span>
+            </div>
+          </div>
+          <div class="vg-mh-actions header-cta btn-row" id="teacherLibraryCtas">
+            <button type="button" id="btnQuickThptMock" class="btn btn-primary">＋ Đề chuẩn THPT QG (28 câu)</button>
+            <button type="button" class="btn btn-outline" data-goto="generate">Tự tạo đề</button>
+          </div>
+          <div class="vg-mh-actions header-cta btn-row is-hidden" id="studentLibraryCtas">
+            <button type="button" class="btn btn-primary" id="btnJumpToTests">📝 Xem bài kiểm tra</button>
+            <button type="button" class="btn btn-outline" data-goto="stats">📊 Thống kê cá nhân</button>
+          </div>
+        </div>
+
+        <!-- Dedicated Teacher Tests Section -->
+        <section id="teacherTestsSection" class="mb-lg">
+          <div class="section-heading-row">
+            <div>
+              <h3>📝 Bài kiểm tra từ Giáo viên <span class="badge badge-primary" id="badgeStudentTestCount">0</span></h3>
+              <p class="muted" id="teacherTestsSubDesc">Các bài kiểm tra có tính giờ, giới hạn lượt làm và ghi nhận điểm chính thức về Giáo viên.</p>
+            </div>
+            <button type="button" class="btn btn-tonal btn-sm is-hidden" id="btnGoManageTests" data-goto="teacher-tests">⚙️ Quản lý kiểm tra</button>
+          </div>
+          <div id="teacherTestGrid" class="exam-grid"></div>
+        </section>
+
+        <!-- Practice Library Section -->
+        <section id="practiceLibrarySection">
+          <div class="section-heading-row">
+            <div>
+              <h3>📚 Kho đề Ôn tập <span class="badge badge-neutral" id="badgePracticeCount">0</span></h3>
+              <p class="muted">Đề ôn tập theo chuyên đề, chuẩn 28 câu THPT QG và câu hỏi luyện từng câu có giải chi tiết.</p>
+            </div>
+            <button type="button" id="btnResetFilters" class="btn btn-text btn-sm is-hidden">↺ Xoá bộ lọc</button>
+          </div>
+
+          <!-- Clean Filter Bar -->
+          <div class="filter-bar">
+            <div class="filter-primary-row">
+              <div class="chip-group" id="levelFilterChips">
+                <button type="button" class="chip is-selected" data-level="all">Tất cả</button>
+                <button type="button" class="chip" data-level="cap2">Cấp 2</button>
+                <button type="button" class="chip" data-level="cap3">Cấp 3</button>
+                <button type="button" class="chip" data-level="daihoc">Đại học</button>
+              </div>
+              <div class="filter-right-controls">
+                <div class="search-input-wrap">
+                  <span class="search-ico" aria-hidden="true">🔍</span>
+                  <input id="filterSearch" type="search" class="input-text filter-search" placeholder="Tìm tên đề hoặc chuyên đề..." />
+                  <button type="button" id="btnClearSearch" class="search-clear-btn is-hidden" aria-label="Xoá từ khoá tìm kiếm">✕</button>
+                </div>
+                <select id="filterSort" class="input-select filter-sort-select" aria-label="Sắp xếp danh sách đề">
+                  <option value="newest">Mới nhất</option>
+                  <option value="questions_desc">Nhiều câu nhất</option>
+                  <option value="duration_asc">Ngắn thời gian nhất</option>
+                  <option value="title_asc">Tên A → Z</option>
+                </select>
+              </div>
+            </div>
+
+            <details class="subtle-accordion">
+              <summary>Lọc nâng cao &amp; Chọn nhanh chuyên đề</summary>
+              <div class="accordion-body">
+                <div class="filter-selects">
+                  <select id="filterTopic" class="input-select" aria-label="Lọc theo chuyên đề">
+                    <option value="all">Tất cả chuyên đề</option>
+                  </select>
+                  <select id="filterSource" class="input-select" aria-label="Lọc theo nguồn">
+                    <option value="all">Mọi nguồn đề</option>
+                    <option value="generated">Tự sinh / Định kỳ</option>
+                    <option value="online">Lấy từ mạng</option>
+                    <option value="imported">Nhập văn bản / Thủ công / AI</option>
+                  </select>
+                </div>
+                <div id="topicOverviewGrid" class="topic-overview"></div>
+              </div>
+            </details>
+          </div>
+
+          <!-- Practice Exam Cards Grid -->
+          <div id="examList" class="exam-grid"></div>
+          <div id="libraryPagination" class="pagination-bar"></div>
+        </section>
+      </section>
+
+      <!-- TAB 2: GENERATE & MANUAL BUILDER (Teacher only) -->
+      <section id="tab-generate" class="tab-panel">
+        <div class="subtab-bar mb-md">
+          <button type="button" class="subtab-btn is-active" data-gen-subtab="manual">✍️ Tự tạo đề thủ công</button>
+          <button type="button" class="subtab-btn" data-gen-subtab="auto">⚡ Tự sinh nhanh &amp; Định kỳ</button>
+        </div>
+
+        <!-- Subtab A: Manual Exam Builder -->
+        <div id="genSubManual">
+          <div id="manEditBanner" class="edit-banner is-hidden mb-md">
+            <div>
+              <strong>✏️ Đang chỉnh sửa đề:</strong> <span id="manEditTitle"></span>
+            </div>
+            <button type="button" id="btnManCancelEdit" class="btn btn-outline btn-sm">✕ Hủy sửa (Tạo đề mới)</button>
+          </div>
+
+          <form id="formManualExam" class="card">
+            <div class="card-head">
+              <h3>Tự tạo đề thủ công từng câu</h3>
+              <span class="badge badge-primary" id="manQuestionCountBadge">1 câu</span>
+            </div>
+            <p class="muted">Soạn câu hỏi trực quan theo đủ 4 dạng (Trắc nghiệm 4 lựa chọn, Đúng/Sai 4 ý, Trả lời ngắn, Tự luận) kèm thanh chèn nhanh &amp; xem trước công thức LaTeX.</p>
+
+            <div class="form-stack">
+              <div class="field-row">
+                <label class="field" style="grid-column: span 2;">
+                  <span>Tên đề thi</span>
+                  <input id="manTitle" type="text" class="input-text" placeholder="VD: Kiểm tra 15 phút Vật lí Nhiệt — Lớp 12A1" required />
+                </label>
+                <label class="field">
+                  <span>Cấp học</span>
+                  <select id="manLevel" class="input-select">
+                    <option value="cap2">Cấp 2 (THCS)</option>
+                    <option value="cap3" selected>Cấp 3 (THPT · GDPT 2018)</option>
+                    <option value="daihoc">Đại học</option>
+                    <option value="all">Tổng hợp</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>Chuyên đề chính</span>
+                  <select id="manTopic" class="input-select"></select>
+                </label>
+                <label class="field">
+                  <span>Thời lượng (phút, bỏ trống = tự tính)</span>
+                  <input id="manDuration" type="number" min="1" max="600" class="input-text" placeholder="VD: 15 hoặc 50" />
+                </label>
+                <label class="field">
+                  <span>Loại đề</span>
+                  <select id="manKind" class="input-select">
+                    <option value="practice" selected>Ôn tập (Luyện tự do)</option>
+                    <option value="test">Bài kiểm tra (Tính giờ, định danh HS)</option>
+                  </select>
+                </label>
+              </div>
+
+              <div id="manPracticeStatusWrap" class="field-row" style="max-width: 340px;">
+                <label class="field">
+                  <span>Trạng thái hiển thị với Học sinh</span>
+                  <select id="manPracticeStatus" class="input-select">
+                    <option value="published" selected>Công khai (Học sinh thấy &amp; luyện được)</option>
+                    <option value="draft">Nháp (Chỉ giáo viên thấy)</option>
+                  </select>
+                </label>
+              </div>
+
+              <div id="manTestConfigWrap" class="is-hidden"></div>
+            </div>
+
+            <hr class="section-divider" />
+
+            <div class="man-builder-toolbar">
+              <div class="btn-row">
+                <button type="button" class="btn btn-tonal btn-sm" data-man-add="mcq">＋ Trắc nghiệm (A/B/C/D)</button>
+                <button type="button" class="btn btn-tonal btn-sm" data-man-add="tf2025">＋ Đúng/Sai 4 ý</button>
+                <button type="button" class="btn btn-tonal btn-sm" data-man-add="short">＋ Trả lời ngắn</button>
+                <button type="button" class="btn btn-tonal btn-sm" data-man-add="essay">＋ Tự luận</button>
+              </div>
+            </div>
+
+            <div id="manualQuestionsList" class="man-questions-list"></div>
+
+            <div class="man-footer-actions">
+              <div class="btn-row">
+                <button type="button" class="btn btn-outline btn-sm" data-man-add="mcq">＋ Thêm TN</button>
+                <button type="button" class="btn btn-outline btn-sm" data-man-add="tf2025">＋ Thêm Đ/S</button>
+                <button type="button" class="btn btn-outline btn-sm" data-man-add="short">＋ Thêm TLN</button>
+                <button type="button" class="btn btn-outline btn-sm" data-man-add="essay">＋ Thêm Tự luận</button>
+              </div>
+              <div class="btn-row">
+                <button type="button" id="btnManualPreview" class="btn btn-gold">👁️ Xem trước &amp; Kiểm tra đề</button>
+                <button type="submit" id="btnManualSaveExam" class="btn btn-primary">💾 Lưu đề lên Vux</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- Subtab B: Instant Auto-Generator & Periodic Scheduler -->
+        <div id="genSubAuto" class="is-hidden">
+          <div class="two-col">
+            <!-- Left: Instant Generator -->
+            <div class="card">
+              <div class="card-head">
+                <h3>Tự sinh đề Vật lý nhanh</h3>
+                <span class="badge badge-primary">Chuẩn GDPT 2018</span>
+              </div>
+              <p class="muted">Tự động sinh bộ câu hỏi kèm đáp án và lời giải chi tiết từng bước.</p>
+
+              <form id="formGenerate" class="form-stack">
+                <div class="field-row">
+                  <label class="field">
+                    <span>Cấp học</span>
+                    <select id="genLevel" class="input-select">
+                      <option value="cap2">Cấp 2 (THCS · Lớp 6–9)</option>
+                      <option value="cap3" selected>Cấp 3 (THPT · GDPT 2018)</option>
+                      <option value="daihoc">Đại học (Đại cương)</option>
+                      <option value="all">Tổng hợp Cấp 2 → ĐH</option>
+                    </select>
+                  </label>
+
+                  <label class="field">
+                    <span>Chuyên đề</span>
+                    <select id="genTopic" class="input-select">
+                      <option value="all">Tổng hợp tất cả chuyên đề</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label class="field">
+                  <span>Cấu trúc đề</span>
+                  <select id="genFormat" class="input-select">
+                    <option value="thpt2025" selected>Chuẩn THPT Quốc gia (28 câu · 3 Phần · Thang 10đ)</option>
+                    <option value="mixed">Hỗn hợp đủ 4 dạng (TN + Đúng/Sai + TLN + Tự luận)</option>
+                    <option value="mcq">Phần I · Trắc nghiệm 4 lựa chọn (A/B/C/D)</option>
+                    <option value="tf2025">Phần II · Đúng / Sai 4 ý (0,1 – 1,0đ)</option>
+                    <option value="short">Phần III · Trả lời ngắn (Tối đa 4 ký tự)</option>
+                    <option value="essay">Tự luận (Kèm thang điểm)</option>
+                  </select>
+                </label>
+
+                <div class="moet-spec-box" id="moetSpecBox">
+                  <span><strong>Cấu trúc Bộ GD&amp;ĐT:</strong> Phần I (18 TN · 4,5đ) · Phần II (4 Đ/S · 4,0đ) · Phần III (6 TLN · 1,5đ)</span>
+                </div>
+
+                <div class="field-row">
+                  <label class="field">
+                    <span>Số câu hỏi (1–40)</span>
+                    <input id="genCount" type="number" class="input-text" min="1" max="40" value="28" />
+                  </label>
+                  <label class="field">
+                    <span>Tên đề (tuỳ chọn)</span>
+                    <input id="genTitle" type="text" class="input-text" placeholder="Để trống để đặt tự động..." />
+                  </label>
+                </div>
+
+                <div class="field-row">
+                  <label class="field">
+                    <span>Loại đề</span>
+                    <select id="genKind" class="input-select">
+                      <option value="practice" selected>Ôn tập</option>
+                      <option value="test">Bài kiểm tra</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Thời lượng (phút, tuỳ chọn)</span>
+                    <input id="genDuration" type="number" class="input-text" min="1" max="600" placeholder="Tự động" />
+                  </label>
+                </div>
+
+                <div class="btn-row">
+                  <button type="submit" class="btn btn-primary">Tạo đề &amp; Làm thử</button>
+                  <button type="button" id="btnGenSaveOnly" class="btn btn-tonal">Lưu vào kho</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Right: Periodic Auto-Scheduler -->
+            <div class="card">
+              <div class="card-head">
+                <h3>Tự tạo đề định kỳ</h3>
+                <span class="badge" id="scheduleStatusBadge">Đang bật</span>
+              </div>
+              <p class="muted">Tự động bổ sung đề ôn tập mới vào kho theo chu kỳ.</p>
+
+              <form id="formSchedule" class="form-stack">
+                <label class="switch-row">
+                  <span>Bật tự động sinh đề định kỳ</span>
+                  <input id="schedEnabled" type="checkbox" checked />
+                </label>
+
+                <div class="field-row">
+                  <label class="field">
+                    <span>Tần suất</span>
+                    <select id="schedPreset" class="input-select">
+                      <option value="hourly">Mỗi giờ</option>
+                      <option value="daily" selected>Hàng ngày</option>
+                      <option value="weekly">Hàng tuần</option>
+                      <option value="custom">Tùy chỉnh (phút)</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Chu kỳ (phút)</span>
+                    <input id="schedInterval" type="number" class="input-text" min="1" max="43200" value="1440" />
+                  </label>
+                </div>
+
+                <div class="field-row">
+                  <label class="field">
+                    <span>Cấp độ</span>
+                    <select id="schedLevelMode" class="input-select">
+                      <option value="rotate" selected>Luân phiên (C2 → C3 → ĐH)</option>
+                      <option value="cap2">Cấp 2 (THCS)</option>
+                      <option value="cap3">Cấp 3 (THPT GDPT 2018)</option>
+                      <option value="daihoc">Đại học</option>
+                      <option value="all">Tổng hợp 3 cấp</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Dạng đề</span>
+                    <select id="schedFormat" class="input-select">
+                      <option value="thpt2025">Chuẩn THPT QG (3 Phần)</option>
+                      <option value="mixed" selected>Hỗn hợp 4 dạng</option>
+                      <option value="mcq">Trắc nghiệm A/B/C/D</option>
+                      <option value="tf2025">Đúng / Sai 4 ý</option>
+                      <option value="short">Trả lời ngắn</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Số câu / đề</span>
+                    <input id="schedCount" type="number" class="input-text" min="3" max="40" value="10" />
+                  </label>
+                </div>
+
+                <label class="switch-row">
+                  <span>Kèm tải thêm 1 đề từ mạng</span>
+                  <input id="schedIncludeOnline" type="checkbox" />
+                </label>
+
+                <label class="field is-hidden" id="schedOnlineSourceWrap">
+                  <span>Nguồn mạng</span>
+                  <select id="schedOnlineSource" class="input-select">
+                    <option value="vmlu-vi">VMLU Vật lý Tiếng Việt</option>
+                    <option value="mmlu-physics">MMLU Physics Quốc tế</option>
+                    <option value="physics-se">Physics StackExchange</option>
+                  </select>
+                </label>
+
+                <div class="btn-row">
+                  <button type="submit" class="btn btn-primary">Lưu cấu hình</button>
+                  <button type="button" id="btnRunScheduleNow" class="btn btn-tonal">Sinh đề ngay</button>
+                </div>
+              </form>
+
+              <details class="subtle-accordion mt-md">
+                <summary>Nhật ký chạy định kỳ</summary>
+                <div class="accordion-body">
+                  <div class="schedule-meta-box" id="scheduleMetaBox">
+                    <div>Gần nhất: <strong id="lblLastRun">—</strong></div>
+                    <div>Kế tiếp: <strong id="lblNextRun">—</strong></div>
+                  </div>
+                  <ul id="scheduleLogList" class="log-list mt-sm"></ul>
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: UPLOAD EXAM & OPEN SOURCES (Teacher only) -->
+      <section id="tab-online" class="tab-panel">
+        <!-- Full-width Multi-Site Exam Search & Link / PDF / DOCX Importer -->
+        <div class="card mb-md" id="multiSourceImporterCard">
+          <div class="card-head">
+            <div>
+              <h3>🌐 Tìm &amp; Lấy đề từ mọi nguồn Web / PDF / Word (.docx)</h3>
+              <p class="muted">Dán link bài đề hoặc tìm theo từ khóa trên các trang học tập phổ biến; tự động tách câu hỏi (hỗ trợ HTML, PDF có chữ, .docx và AI sắp xếp lại).</p>
+            </div>
+            <span class="badge badge-primary">HTML · PDF · DOCX</span>
+          </div>
+
+          <div id="webSourceServerNotice" class="preview-alert is-warn is-hidden mt-sm">
+            <div>
+              <strong>⚠️ Đang ở chế độ Độc lập (không có Server Vux):</strong> Trình duyệt chặn tải trang web khác (CORS) và bộ đọc PDF/Word chạy trên máy chủ. Hãy kết nối <strong>Server Vux</strong> (Cách A / <code>?server=</code>) để tìm đề đa nguồn, dán link web hoặc tải file PDF/Word; chế độ offline vẫn hỗ trợ dán chữ và file <code>.txt/.md/.json</code>.
+            </div>
+            <button type="button" id="btnSwitchToServerFromOnline" class="btn btn-tonal btn-sm mt-xs">🖥️ Kết nối Server Vux</button>
+          </div>
+
+          <div class="two-col mt-md">
+            <!-- Left: Paste Direct Link (HTML / PDF / DOCX) -->
+            <form id="formImportUrl" class="form-stack">
+              <label class="field">
+                <span>🔗 Dán link đề thi hoặc file (.html, .pdf, .docx)</span>
+                <input id="sourceUrlInput" type="url" class="input-text" placeholder="https://tailieuhoc.vn/... hoặc https://vietjack.com/... hoặc link .pdf/.docx" />
+              </label>
+              <div class="field-row">
+                <label class="field">
+                  <span>Cấp học</span>
+                  <select id="sourceUrlLevel" class="input-select">
+                    <option value="cap2">Cấp 2 (THCS)</option>
+                    <option value="cap3" selected>Cấp 3 (THPT)</option>
+                    <option value="daihoc">Đại học</option>
+                  </select>
+                </label>
+                <div class="field" style="justify-content:flex-end;">
+                  <button type="submit" id="btnImportFromUrl" class="btn btn-primary">📥 Tải &amp; Tách câu hỏi</button>
+                </div>
+              </div>
+              <label class="switch-row">
+                <span>Dùng AI (FreeLLMAPI / Gemini) sắp xếp lại nếu bộ tách chuẩn không nhận diện được</span>
+                <input id="sourceUseAiFallback" type="checkbox" checked />
+              </label>
+            </form>
+
+            <!-- Right: Keyword Search Across Curated Sites -->
+            <form id="formSearchSources" class="form-stack">
+              <label class="field">
+                <span>🔎 Tìm đề theo từ khóa trên các trang học tập</span>
+                <div class="btn-row" style="flex-wrap:nowrap;">
+                  <input id="sourceSearchQuery" type="search" class="input-text" placeholder="VD: đề thi thử vật lý 12, giữa kì 1 vật lí 11..." />
+                  <button type="submit" id="btnSearchSources" class="btn btn-tonal">Tìm đề</button>
+                </div>
+              </label>
+              <div id="sourceSiteCheckboxes" class="source-sites-grid" aria-label="Chọn trang web tìm kiếm">
+                <label class="source-site-chip"><input type="checkbox" name="sourceSite" value="thuvienvatly" checked /> Thư Viện Vật Lý</label>
+                <label class="source-site-chip"><input type="checkbox" name="sourceSite" value="tailieuhoc" checked /> Tài Liệu Học</label>
+                <label class="source-site-chip"><input type="checkbox" name="sourceSite" value="vietjack" checked /> VietJack</label>
+                <label class="source-site-chip"><input type="checkbox" name="sourceSite" value="loigiaihay" checked /> Lời Giải Hay</label>
+                <label class="source-site-chip"><input type="checkbox" name="sourceSite" value="hoc247" checked /> HOC247</label>
+                <label class="source-site-chip"><input type="checkbox" name="sourceSite" value="tuyensinh247" checked /> Tuyển Sinh 247</label>
+                <span class="source-site-chip is-disabled" title="Moon.vn chạy ứng dụng SPA nên chỉ hỗ trợ tải file PDF/Word lên Vux">Moon.vn (chỉ tải file PDF/DOCX)</span>
+              </div>
+            </form>
+          </div>
+
+          <div id="sourceSearchResults" class="mt-md is-hidden"></div>
+          <div id="sourceImportStatusBox" class="mt-md is-hidden"></div>
+        </div>
+
+        <div class="two-col">
+          <!-- Left: Curated Open Online Sources & AI -->
+          <div class="card">
+            <div class="card-head">
+              <h3>Lấy đề từ nguồn mở</h3>
+              <span class="badge badge-success">API Mở</span>
+            </div>
+            <p class="muted">Tải câu hỏi Vật lý từ kho dữ liệu công khai (VMLU tiếng Việt, MMLU Physics, Physics SE) hoặc URL mở.</p>
+
+            <form id="formOnlineFetch" class="form-stack">
+              <label class="field">
+                <span>Nguồn dữ liệu</span>
+                <select id="onlineSource" class="input-select">
+                  <option value="vmlu-vi">VMLU Vật lý Tiếng Việt (Cơ bản · THPT QG · ĐH)</option>
+                  <option value="mmlu-physics">MMLU Physics Quốc tế (Conceptual · High School · College)</option>
+                  <option value="physics-se">Physics StackExchange (Tự luận &amp; Đại học)</option>
+                  <option value="custom-url">URL tùy chỉnh (JSON / Văn bản công khai)</option>
+                </select>
+              </label>
+
+              <label class="field is-hidden" id="customUrlWrap">
+                <span>URL trang web hoặc file JSON</span>
+                <input id="onlineCustomUrl" type="url" class="input-text" placeholder="https://example.com/de-vat-ly.txt" />
+              </label>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>Cấp học</span>
+                  <select id="onlineLevel" class="input-select">
+                    <option value="all">Tất cả cấp</option>
+                    <option value="cap2">Cấp 2 (THCS)</option>
+                    <option value="cap3">Cấp 3 (THPT)</option>
+                    <option value="daihoc">Đại học</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Số câu</span>
+                  <input id="onlineCount" type="number" class="input-text" min="1" max="30" value="10" />
+                </label>
+              </div>
+
+              <button type="submit" class="btn btn-primary" id="btnFetchOnline">Tải đề về kho</button>
+            </form>
+
+            <details id="aiConfigAccordion" class="subtle-accordion mt-md">
+              <summary>✨ Tùy chọn: Biên soạn đề bằng AI (FreeLLMAPI / OpenAI / Gemini)</summary>
+              <div class="accordion-body">
+                <div class="field-row">
+                  <label class="field">
+                    <span>Nhà cung cấp AI</span>
+                    <select id="aiProviderSelect" class="input-select">
+                      <option value="openai">FreeLLMAPI / OpenAI (/v1)</option>
+                      <option value="gemini">Google Gemini API</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Model</span>
+                    <input id="aiModelInput" type="text" class="input-text" list="aiModelList" placeholder="auto hoặc gemini-2.5-flash" value="auto" />
+                    <datalist id="aiModelList">
+                      <option value="auto"></option>
+                      <option value="kilo-auto"></option>
+                      <option value="qwen3.8-27b"></option>
+                      <option value="gpt-oss-120b"></option>
+                      <option value="gemini-2.5-flash"></option>
+                    </datalist>
+                  </label>
+                </div>
+
+                <label class="field mt-sm" id="aiBaseUrlWrap">
+                  <span>Base URL (FreeLLMAPI / OpenAI-compatible)</span>
+                  <input id="aiBaseUrlInput" type="url" class="input-text" placeholder="http://localhost:3001/v1" value="http://localhost:3001/v1" />
+                </label>
+
+                <label class="field mt-sm">
+                  <span id="aiApiKeyLabel">API Key (để trống nếu giữ nguyên key đã lưu)</span>
+                  <div class="input-password-wrap">
+                    <input id="aiApiKeyInput" type="password" class="input-text" autocomplete="off" placeholder="Dán Unified API Key hoặc Gemini Key..." />
+                    <button type="button" class="pwd-toggle-btn" data-toggle-pwd="aiApiKeyInput" aria-label="Hiện hoặc ẩn API key" aria-pressed="false">👁️</button>
+                  </div>
+                </label>
+
+                <div class="btn-row" style="margin-top:8px;">
+                  <button type="button" id="btnSaveApiKey" class="btn btn-primary btn-sm">Lưu cấu hình AI</button>
+                  <button type="button" id="btnTestAiConn" class="btn btn-tonal btn-sm">Kiểm tra kết nối</button>
+                  <button type="button" id="btnClearAiKey" class="btn btn-tonal btn-sm is-hidden">Xoá Key đã lưu</button>
+                </div>
+                <small id="aiKeyStatus" class="muted" style="display:block; margin-top:6px;"></small>
+                <div id="aiTestResult" class="preview-alert is-hidden" style="margin-top:8px;"></div>
+
+                <form id="formAiGenerate" class="form-stack" style="margin-top:12px;">
+                  <div class="field-row">
+                    <select id="aiLevel" class="input-select">
+                      <option value="cap2">Cấp 2 (THCS)</option>
+                      <option value="cap3" selected>Cấp 3 (THPT GDPT 2018)</option>
+                      <option value="daihoc">Đại học</option>
+                    </select>
+                    <select id="aiFormat" class="input-select">
+                      <option value="thpt2025">Chuẩn THPT QG (3 Phần)</option>
+                      <option value="mcq" selected>Trắc nghiệm A/B/C/D</option>
+                      <option value="tf2025">Đúng / Sai 4 ý</option>
+                      <option value="short">Trả lời ngắn</option>
+                      <option value="essay">Tự luận</option>
+                    </select>
+                  </div>
+                  <div class="field-row">
+                    <label class="field">
+                      <span>Số câu (1–15)</span>
+                      <input id="aiCount" type="number" class="input-text" min="1" max="15" value="5" />
+                    </label>
+                    <label class="field">
+                      <span>Đăng dưới dạng</span>
+                      <select id="aiKind" class="input-select">
+                        <option value="practice" selected>Ôn tập</option>
+                        <option value="test">Bài kiểm tra</option>
+                      </select>
+                    </label>
+                  </div>
+                  <input id="aiTopic" type="text" class="input-text" placeholder="Chủ đề: Vật lí nhiệt, Khí lí tưởng, Hạt nhân..." />
+                  <div class="ai-topic-chips" aria-label="Gợi ý chủ đề nhanh">
+                    <button type="button" class="topic-pill" data-ai-topic="Dao động điều hoà">Dao động điều hoà</button>
+                    <button type="button" class="topic-pill" data-ai-topic="Sóng cơ &amp; Giao thoa">Sóng cơ</button>
+                    <button type="button" class="topic-pill" data-ai-topic="Vật lí nhiệt">Vật lí nhiệt</button>
+                    <button type="button" class="topic-pill" data-ai-topic="Khí lí tưởng">Khí lí tưởng</button>
+                    <button type="button" class="topic-pill" data-ai-topic="Từ trường &amp; Cảm ứng điện từ">Từ trường</button>
+                    <button type="button" class="topic-pill" data-ai-topic="Vật lí hạt nhân">Hạt nhân</button>
+                  </div>
+                  <button type="submit" id="btnAiGenerateSubmit" class="btn btn-tonal">✨ Soạn đề bằng AI</button>
+                </form>
+              </div>
+            </details>
+          </div>
+
+          <!-- Right: Upload File (.pdf/.docx/.txt/.md/.json) / Paste & Preview -->
+          <div class="card">
+            <div class="card-head">
+              <h3>Gửi đề lên Vux</h3>
+              <span class="badge badge-primary">.PDF / .DOCX / .TXT / .MD / .JSON</span>
+            </div>
+            <p class="muted">Kéo thả hoặc chọn file đề (.pdf có chữ, .docx, .txt, .md, .json), hay dán văn bản (hỗ trợ 3 Phần Bộ GD&amp;ĐT), phân tích xem trước trước khi gửi lên Vux.</p>
+
+            <form id="formImportText" class="form-stack">
+              <div id="importDropZone" class="file-upload-box">
+                <label class="btn btn-tonal btn-sm" for="importFileInput">📁 Chọn file (.pdf, .docx, .txt, .md, .json)</label>
+                <input id="importFileInput" type="file" accept=".pdf,.docx,.txt,.md,.json" class="is-hidden" />
+                <span id="importFileName" class="muted">Kéo thả file vào đây hoặc bấm chọn file</span>
+              </div>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>Tên bộ đề</span>
+                  <input id="importTitle" type="text" class="input-text" placeholder="VD: Đề thi thử Sở Hà Nội" />
+                </label>
+                <label class="field">
+                  <span>Cấp học</span>
+                  <select id="importLevel" class="input-select">
+                    <option value="cap2">Cấp 2 (THCS)</option>
+                    <option value="cap3" selected>Cấp 3 (THPT)</option>
+                    <option value="daihoc">Đại học</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>Đăng dưới dạng</span>
+                  <select id="importKind" class="input-select">
+                    <option value="practice" selected>Ôn tập</option>
+                    <option value="test">Bài kiểm tra</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Thời lượng (phút, tuỳ chọn)</span>
+                  <input id="importDuration" type="number" min="1" max="600" class="input-text" placeholder="Tự tính nếu trống" />
+                </label>
+              </div>
+
+              <div id="importTestConfigWrap" class="is-hidden"></div>
+
+              <label class="field">
+                <span>Nội dung đề (PHẦN I A/B/C/D · PHẦN II a/b/c/d · PHẦN III Trả lời ngắn)</span>
+                <textarea id="importBody" class="input-textarea" rows="9" placeholder="Dán nội dung đề vào đây, chọn file ở trên, hoặc bấm Điền mẫu thử..."></textarea>
+              </label>
+
+              <div class="btn-row">
+                <button type="button" id="btnPreviewImport" class="btn btn-tonal">🔍 Phân tích &amp; Xem trước</button>
+                <button type="submit" class="btn btn-primary">🚀 Gửi đề lên Vux</button>
+                <button type="button" id="btnFillSampleImport" class="btn btn-text">Điền mẫu thử</button>
+              </div>
+
+              <div id="importPreviewBox" class="import-preview-box is-hidden"></div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: TEACHER TESTS, RESULTS & STUDENT ACCOUNTS (Teacher only) -->
+      <section id="tab-teacher-tests" class="tab-panel">
+        <div class="subtab-bar mb-md">
+          <button type="button" class="subtab-btn is-active" data-teacher-subtab="tests">📝 Bài kiểm tra <span class="tab-count" id="badgeTeacherTestCount">0</span></button>
+          <button type="button" class="subtab-btn" data-teacher-subtab="results">📊 Kết quả học sinh</button>
+          <button type="button" class="subtab-btn" data-teacher-subtab="students">👩‍🎓 Quản lý học sinh <span class="tab-count" id="badgeTeacherStudentCount">0</span></button>
+        </div>
+
+        <!-- Subtab 1: Tests List -->
+        <div id="teacherSubTests">
+          <div class="panel-header">
+            <div>
+              <h2>Quản lý Bài kiểm tra</h2>
+              <p class="muted">Bật/tắt Mở/Đóng nhanh, chỉnh thời gian làm bài, số lượt, lớp được phép và mã bài kiểm tra.</p>
+            </div>
+            <div class="btn-row">
+              <button type="button" id="btnQuickCreateManualTest" class="btn btn-primary btn-sm">＋ Tự tạo bài kiểm tra</button>
+              <button type="button" id="btnQuickImportTest" class="btn btn-outline btn-sm">📁 Gửi đề kiểm tra</button>
+            </div>
+          </div>
+          <div id="teacherTestsList" class="teacher-tests-list"></div>
+        </div>
+
+        <!-- Subtab 2: Student Results Table & Missing Students & CSV -->
+        <div id="teacherSubResults" class="is-hidden">
+          <div class="card">
+            <div class="card-head">
+              <h3>Bảng điểm &amp; Kết quả học sinh</h3>
+              <div class="btn-row">
+                <button type="button" id="btnOpenImportReceiptsModal" class="btn btn-tonal btn-sm">📥 Nhập phiếu điểm HS</button>
+                <button type="button" id="btnExportResultsCsv" class="btn btn-green btn-sm">📥 Xuất CSV</button>
+              </div>
+            </div>
+            <div class="field-row mt-sm" style="align-items:flex-end;">
+              <label class="field">
+                <span>Lọc theo bài kiểm tra / đề</span>
+                <select id="teacherResultsExamSelect" class="input-select"></select>
+              </label>
+              <label class="field">
+                <span>Tìm học sinh / Lớp / Mã HS</span>
+                <input id="teacherResultsSearch" type="search" class="input-text" placeholder="Nhập tên, lớp, mã HS..." />
+              </label>
+              <div class="btn-row">
+                <button type="button" id="btnReloadResults" class="btn btn-tonal">🔄 Tải lại</button>
+              </div>
+            </div>
+
+            <div id="teacherResultsKpis" class="kpi-grid mt-md"></div>
+            <div id="teacherResultsDist" class="mt-md"></div>
+            <div id="teacherResultsTableWrap" class="mt-md"></div>
+          </div>
+          <div id="teacherMissingStudentsWrap"></div>
+        </div>
+
+        <!-- Subtab 3: Student Account Management -->
+        <div id="teacherSubStudents" class="is-hidden">
+          <div class="two-col-asymmetric">
+            <div class="card">
+              <div class="card-head">
+                <h3>Tạo tài khoản Học sinh nhanh</h3>
+                <span class="badge badge-primary">Định danh</span>
+              </div>
+              <form id="formTeacherCreateStudent" class="form-stack">
+                <label class="field">
+                  <span>Tên đăng nhập (≥3 ký tự)</span>
+                  <input id="newStuUsername" type="text" class="input-text" placeholder="VD: hs_minh12a1" required />
+                </label>
+                <label class="field">
+                  <span>Mật khẩu (≥4 ký tự)</span>
+                  <div class="input-password-wrap">
+                    <input id="newStuPassword" type="password" class="input-text" placeholder="Tối thiểu 4 ký tự" required />
+                    <button type="button" class="pwd-toggle-btn" data-toggle-pwd="newStuPassword" aria-label="Hiện hoặc ẩn mật khẩu" aria-pressed="false">👁️</button>
+                  </div>
+                </label>
+                <label class="field">
+                  <span>Họ và tên</span>
+                  <input id="newStuFullName" type="text" class="input-text" placeholder="VD: Trần Nhật Minh" required />
+                </label>
+                <div class="field-row">
+                  <label class="field">
+                    <span>Lớp</span>
+                    <input id="newStuClassName" type="text" class="input-text" placeholder="VD: 12A1" />
+                  </label>
+                  <label class="field">
+                    <span>Mã học sinh</span>
+                    <input id="newStuCode" type="text" class="input-text" placeholder="VD: HS015" />
+                  </label>
+                </div>
+                <button type="submit" class="btn btn-primary">＋ Tạo tài khoản Học sinh</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>Danh sách tài khoản Học sinh</h3>
+              </div>
+              <div class="field-row mt-sm">
+                <input id="teacherStudentsSearch" type="search" class="input-text" placeholder="Tìm họ tên, mã HS, username..." />
+                <select id="teacherStudentsClassFilter" class="input-select">
+                  <option value="">Tất cả các lớp</option>
+                </select>
+              </div>
+              <div id="teacherStudentsTableWrap" class="mt-md"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: STATS & WEAKNESS ANALYTICS -->
+      <section id="tab-stats" class="tab-panel">
+        <div class="kpi-grid" id="statsKpiGrid"></div>
+
+        <div class="card mt-md">
+          <div class="card-head">
+            <h3>Xu hướng điểm số gần đây</h3>
+            <span class="badge badge-primary">Thang 10,0đ</span>
+          </div>
+          <div id="recentScoreSparkBars" class="spark-chart"></div>
+        </div>
+
+        <div class="two-col mt-md">
+          <div class="card">
+            <div class="card-head">
+              <h3>Phân tích chuyên đề</h3>
+              <span class="badge badge-warning">Ưu tiên ôn</span>
+            </div>
+            <p class="muted">Chuyên đề dưới 65% được xếp lên đầu để dễ rà soát và luyện tập thêm.</p>
+            <div id="difficultyStatsBox" class="difficulty-stats-box"></div>
+            <div id="weaknessList" class="weakness-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Lịch sử làm bài</h3>
+            </div>
+            <div id="attemptHistoryList" class="history-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- EXAM WORKSPACE -->
+      <section id="view-exam" class="tab-panel is-hidden">
+        <!-- Sticky Exam Bar (.pt-bar) -->
+        <div class="exam-toolbar pt-bar no-print">
+          <div class="exam-toolbar-main">
+            <div class="exam-toolbar-left">
+              <button type="button" id="btnExitExam" class="btn btn-tonal btn-sm">← Kho đề</button>
+              <strong class="exam-title-clamp" id="activeExamTitle">Đề thi Vật lý</strong>
+              <span id="examModeBadge" class="badge"></span>
+              <span id="examSaveStatus" class="save-status" aria-live="polite"></span>
+            </div>
+            <div class="exam-controls">
+              <div id="examTimerWrap" class="pt-clock-wrap">
+                <span id="examTimer" class="pt-clock">00:00</span>
+              </div>
+              <div class="pt-font-group" role="group" aria-label="Điều chỉnh cỡ chữ đề thi">
+                <button type="button" id="btnFontDec" class="btn btn-sm pt-font-btn" title="Giảm cỡ chữ" aria-label="Giảm cỡ chữ">A−</button>
+                <button type="button" id="btnFontInc" class="btn btn-sm pt-font-btn" title="Tăng cỡ chữ" aria-label="Tăng cỡ chữ">A+</button>
+              </div>
+              <button type="button" id="btnExamFocusMode" class="btn btn-tonal btn-sm" title="Chế độ tập trung (ẩn bảng câu hỏi)">⛶ Tập trung</button>
+              <label class="practice-toggle">
+                <input type="checkbox" id="chkPracticeMode" />
+                <span>Xem gợi ý từng câu</span>
+              </label>
+              <details class="toolbar-more" id="examMoreMenu">
+                <summary class="btn btn-sm toolbar-more-btn" aria-label="Tùy chọn in và xuất file" title="In &amp; Xuất .MD">⋯</summary>
+                <div class="toolbar-more-menu">
+                  <button type="button" id="btnPrintExam" class="btn btn-sm toolbar-menu-item" title="In hoặc lưu PDF">🖨️ In / PDF</button>
+                  <button type="button" id="btnExportExamMd" class="btn btn-sm toolbar-menu-item" title="Xuất file Markdown">⬇️ Xuất .MD</button>
+                </div>
+              </details>
+              <button type="button" id="btnSubmitExam" class="btn btn-green btn-sm">✅ Nộp bài</button>
+            </div>
+          </div>
+          <div id="examTopProgressBar" class="exam-top-progress" aria-hidden="true">
+            <div id="examTopProgressFill" class="exam-top-progress-fill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- Section Navigation Tabs (.pt-parts) -->
+        <div id="examPartTabs" class="pt-parts no-print is-hidden" role="tablist" aria-label="Điều hướng theo phần"></div>
+
+        <!-- Single-Question Practice Navigation Bar -->
+        <div id="practiceNavBar" class="practice-nav-bar no-print is-hidden">
+          <button type="button" id="btnPracticePrev" class="btn btn-outline btn-sm">‹ Câu trước</button>
+          <span id="practiceProgressText" class="practice-progress-text">Câu 1 / 1</span>
+          <button type="button" id="btnPracticeNext" class="btn btn-green btn-sm">Câu tiếp ›</button>
+        </div>
+
+        <!-- Print-Only Header -->
+        <div class="print-header print-only">
+          <div class="print-moet-top">
+            <div><strong>VUX</strong> · HỆ THỐNG HỌC &amp; KIỂM TRA VẬT LÍ<br /><strong>ĐỀ ÔN TẬP &amp; KIỂM TRA CHUẨN GDPT 2018</strong></div>
+            <div><strong>MÔN: VẬT LÍ</strong></div>
+          </div>
+          <h1 id="printExamTitle">VUX · ĐỀ KIỂM TRA VẬT LÍ</h1>
+          <p id="printExamMeta"></p>
+          <div class="print-student-line" id="printStudentLine">Họ và tên: ................................................................. Lớp: ......................</div>
+          <hr />
+        </div>
+
+        <!-- Result Banner (shown after submit) -->
+        <div id="examResultBanner" class="result-banner is-hidden no-print"></div>
+
+        <!-- Post-Submit Question Filter Bar -->
+        <div id="resultFilterBar" class="result-filter-bar no-print is-hidden">
+          <div class="result-filter-chips">
+            <button type="button" class="chip is-selected" data-result-filter="all">Tất cả</button>
+            <button type="button" class="chip" data-result-filter="wrong">Câu sai / Chưa trọn điểm</button>
+            <button type="button" class="chip" data-result-filter="unanswered">Bỏ trống</button>
+          </div>
+          <button type="button" id="btnRetryWrongQuestions" class="btn btn-gold btn-sm">🔁 Làm lại các câu chưa đúng</button>
+        </div>
+
+        <div class="exam-layout">
+          <!-- Questions Column -->
+          <div id="examQuestionsContainer" class="questions-col"></div>
+
+          <!-- Right Palette Sidebar (Bottom Sheet Drawer on Mobile <= 860px) -->
+          <aside class="exam-palette no-print" id="examPalette" aria-label="Bảng câu hỏi">
+            <div class="card-head palette-head">
+              <h4 style="margin:0;">Bảng câu hỏi</h4>
+              <div class="palette-head-right">
+                <span class="badge badge-primary" id="paletteProgressBadge">0/0</span>
+                <button type="button" id="btnClosePaletteDrawer" class="btn btn-icon btn-sm mobile-only-btn" aria-label="Đóng bảng câu hỏi">✕</button>
+              </div>
+            </div>
+            <div id="paletteGrid" class="palette-sections"></div>
+            <div class="palette-legend">
+              <span><i class="dot dot-done"></i> Đã làm</span>
+              <span><i class="dot dot-flag"></i> Đánh dấu</span>
+              <span><i class="dot dot-current"></i> Đang xem</span>
+              <span><i class="dot dot-empty"></i> Chưa làm</span>
+            </div>
+            <div class="palette-shortcuts">
+              <span><kbd>A–D</kbd> / <kbd>1–4</kbd> Chọn</span>
+              <span><kbd>←</kbd> <kbd>→</kbd> Chuyển</span>
+              <span><kbd>F</kbd> Đánh dấu</span>
+            </div>
+            <div class="palette-print-opt">
+              <label class="practice-toggle">
+                <input type="checkbox" id="chkPrintIncludeAnswers" checked />
+                <span>In/PDF kèm đáp án cuối trang</span>
+              </label>
+            </div>
+          </aside>
+        </div>
+
+        <!-- Mobile Palette Drawer Backdrop & Fixed Bottom Bar -->
+        <div id="examPaletteBackdrop" class="palette-backdrop is-hidden no-print" aria-hidden="true"></div>
+        <div id="mobileExamBar" class="pt-mob is-hidden no-print" role="region" aria-label="Thanh điều hướng bài thi">
+          <button type="button" id="btnMobPrev" class="btn btn-outline btn-sm" aria-label="Câu trước">‹ Trước</button>
+          <button type="button" id="btnMobPalette" class="btn btn-soft btn-sm pt-mob-palette" aria-label="Mở bảng câu hỏi">
+            <span aria-hidden="true">▦</span>
+            <span id="mobProgressText">0/0</span>
+          </button>
+          <button type="button" id="btnMobNext" class="btn btn-outline btn-sm" aria-label="Câu sau">Sau ›</button>
+          <button type="button" id="btnMobSubmit" class="btn btn-green btn-sm">Nộp bài</button>
+        </div>
+
+        <!-- Print-Only Answer Key Section -->
+        <div id="printAnswerSection" class="print-only print-answers"></div>
+      </section>
+    </main>
+
+    <!-- Mode Selection Modal (Practice Exams) -->
+    <div id="examModeModal" class="modal-backdrop is-hidden no-print" role="dialog" aria-modal="true" aria-labelledby="modeModalTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <div class="vg-mh-badge modal-eyebrow">
+              <span class="vg-dot" aria-hidden="true"></span>
+              <span>Chọn chế độ làm bài</span>
+            </div>
+            <h3 id="modeModalTitle" class="modal-title">Đề thi Vật lý</h3>
+            <p id="modeModalMeta" class="muted"></p>
+          </div>
+          <button type="button" id="btnCloseModeModal" class="btn btn-icon btn-sm" aria-label="Đóng hộp thoại">✕</button>
+        </div>
+
+        <div id="modeDraftNotice" class="draft-notice is-hidden">
+          <div class="draft-notice-body">
+            <strong>📌 Bạn đang có bài làm dở</strong>
+            <p id="modeDraftSummary" class="muted"></p>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="btnResumeDraft" class="btn btn-gold btn-sm">▶ Làm tiếp</button>
+            <button type="button" id="btnDiscardDraft" class="btn btn-outline btn-sm">↺ Làm lại từ đầu</button>
+          </div>
+        </div>
+
+        <div class="mode-choice-grid">
+          <button type="button" id="btnStartTimedExam" class="mode-choice-card is-timed">
+            <span class="mode-choice-icon" aria-hidden="true">⏱</span>
+            <span class="mode-choice-text">
+              <strong>Thi như thật</strong>
+              <span class="muted">Đếm ngược theo thời gian chuẩn, nộp bài mới chấm &amp; mở lời giải.</span>
+            </span>
+          </button>
+          <button type="button" id="btnStartPracticeMode" class="mode-choice-card is-practice">
+            <span class="mode-choice-icon" aria-hidden="true">📖</span>
+            <span class="mode-choice-text">
+              <strong>Luyện từng câu</strong>
+              <span class="muted">Không giới hạn giờ, kiểm tra đáp án &amp; xem lời giải ngay từng câu.</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Test Entry Modal (For kind === 'test') -->
+    <div id="testStartModal" class="modal-backdrop is-hidden no-print" role="dialog" aria-modal="true" aria-labelledby="testStartTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <div class="vg-mh-badge modal-eyebrow">
+              <span class="vg-dot" aria-hidden="true"></span>
+              <span>Bài kiểm tra chính thức</span>
+            </div>
+            <h3 id="testStartTitle" class="modal-title">Bài kiểm tra</h3>
+            <p id="testStartMeta" class="muted"></p>
+          </div>
+          <button type="button" id="btnCloseTestStartModal" class="btn btn-icon btn-sm" aria-label="Đóng hộp thoại">✕</button>
+        </div>
+
+        <div class="moet-spec-box mb-md">
+          Bài kiểm tra tự động bấm giờ đếm ngược, ẩn đáp án cho tới khi nộp bài và tự động nộp khi hết giờ.
+        </div>
+
+        <div id="testDraftNotice" class="draft-notice is-hidden">
+          <div class="draft-notice-body">
+            <strong>📌 Bạn đang có bài kiểm tra làm dở</strong>
+            <p id="testDraftSummary" class="muted"></p>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="btnResumeTestDraft" class="btn btn-gold btn-sm">▶ Làm tiếp bài dở</button>
+            <button type="button" id="btnDiscardTestDraft" class="btn btn-outline btn-sm">↺ Làm lại</button>
+          </div>
+        </div>
+
+        <form id="formStartTest" class="form-stack">
+          <div id="testAccessCodeWrap" class="is-hidden">
+            <label class="field">
+              <span>🔑 Mã truy cập bài kiểm tra (do Giáo viên cung cấp)</span>
+              <input id="testAccessCodeInput" type="text" class="input-text" placeholder="Nhập mã bài kiểm tra..." autocomplete="off" />
+            </label>
+          </div>
+          <div class="modal-actions">
+            <button type="button" id="btnCancelTestStart" class="btn btn-outline">Hủy</button>
+            <button type="submit" id="btnConfirmStartTest" class="btn btn-primary">⏱ Bắt đầu làm bài kiểm tra</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Access Code Retry Modal (on 403 wrong code during submit) -->
+    <div id="accessCodeRetryModal" class="modal-backdrop is-hidden no-print" role="dialog" aria-modal="true" aria-labelledby="accessCodeRetryTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="accessCodeRetryTitle" class="modal-title">Mã bài kiểm tra chưa đúng</h3>
+          <button type="button" id="btnCloseRetryCodeModal" class="btn btn-icon btn-sm" aria-label="Đóng">✕</button>
+        </div>
+        <p class="muted">Bài làm của bạn vẫn được giữ nguyên. Hãy nhập lại đúng mã bài kiểm tra từ giáo viên để nộp bài.</p>
+        <form id="formRetryAccessCode" class="form-stack">
+          <label class="field">
+            <span>Mã bài kiểm tra</span>
+            <input id="retryAccessCodeInput" type="text" class="input-text" placeholder="Nhập lại mã..." required />
+          </label>
+          <div class="modal-actions">
+            <button type="button" id="btnCancelRetryCode" class="btn btn-outline">Quay lại bài làm</button>
+            <button type="submit" class="btn btn-green">✅ Xác nhận &amp; Nộp bài</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Submit Confirmation Modal -->
+    <div id="submitConfirmModal" class="modal-backdrop is-hidden no-print" role="dialog" aria-modal="true" aria-labelledby="submitConfirmTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="submitConfirmTitle" class="modal-title">Xác nhận nộp bài?</h3>
+        </div>
+        <p id="submitConfirmSummary" class="submit-confirm-summary"></p>
+
+        <div id="submitUnansweredWrap" class="submit-warn-box is-hidden">
+          <div class="submit-warn-title">⚠️ Các câu chưa trả lời (bấm số để quay lại):</div>
+          <div id="submitUnansweredChips" class="submit-chip-list"></div>
+        </div>
+
+        <div id="submitFlaggedWrap" class="submit-warn-box is-flagged-box is-hidden">
+          <div class="submit-warn-title">⚑ Các câu đã đánh dấu xem lại:</div>
+          <div id="submitFlaggedChips" class="submit-chip-list"></div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="btnCancelSubmit" class="btn btn-outline">Quay lại làm tiếp</button>
+          <button type="button" id="btnConfirmSubmit" class="btn btn-green">✅ Nộp bài ngay</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Change Password Modal -->
+    <div id="changePasswordModal" class="modal-backdrop is-hidden no-print" role="dialog" aria-modal="true" aria-labelledby="chgPwdTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="chgPwdTitle" class="modal-title">Đổi mật khẩu</h3>
+          <button type="button" id="btnCloseChangePwdModal" class="btn btn-icon btn-sm" aria-label="Đóng">✕</button>
+        </div>
+        <form id="formChangePassword" class="form-stack">
+          <label class="field">
+            <span>Mật khẩu hiện tại</span>
+            <div class="input-password-wrap">
+              <input id="chgCurrentPassword" type="password" class="input-text" required />
+              <button type="button" class="pwd-toggle-btn" data-toggle-pwd="chgCurrentPassword" aria-label="Hiện hoặc ẩn mật khẩu" aria-pressed="false">👁️</button>
+            </div>
+          </label>
+          <label class="field">
+            <span>Mật khẩu mới (tối thiểu 4 ký tự)</span>
+            <div class="input-password-wrap">
+              <input id="chgNewPassword" type="password" class="input-text" required />
+              <button type="button" class="pwd-toggle-btn" data-toggle-pwd="chgNewPassword" aria-label="Hiện hoặc ẩn mật khẩu" aria-pressed="false">👁️</button>
+            </div>
+          </label>
+          <label class="field">
+            <span>Xác nhận mật khẩu mới</span>
+            <div class="input-password-wrap">
+              <input id="chgConfirmPassword" type="password" class="input-text" required />
+              <button type="button" class="pwd-toggle-btn" data-toggle-pwd="chgConfirmPassword" aria-label="Hiện hoặc ẩn mật khẩu" aria-pressed="false">👁️</button>
+            </div>
+          </label>
+          <div id="chgPwdError" class="auth-alert is-error is-hidden"></div>
+          <div class="modal-actions">
+            <button type="button" id="btnCancelChangePwd" class="btn btn-outline">Hủy</button>
+            <button type="submit" class="btn btn-primary">Lưu mật khẩu mới</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Runtime Mode Switch Modal -->
+    <div id="miniAppModeModal" class="modal-backdrop is-hidden no-print" role="dialog" aria-modal="true" aria-labelledby="miniAppModeModalTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="miniAppModeModalTitle" class="modal-title">Chế độ chạy Vux</h3>
+          <button type="button" id="btnCloseMiniAppModeModal" class="btn btn-icon btn-sm" aria-label="Đóng">✕</button>
+        </div>
+        <div class="mode-switch-pills">
+          <button type="button" id="modalModeOfflineBtn" class="chip">⚡ Web Độc lập (Lưu trên máy)</button>
+          <button type="button" id="modalModeServerBtn" class="chip">🖥️ Server Vux (Kết nối máy chủ)</button>
+        </div>
+        <form id="formModalMiniAppServer" class="form-stack">
+          <label class="field">
+            <span>URL Server Vux (nếu kết nối tới máy chủ lớp học)</span>
+            <input id="modalMiniAppServerUrl" type="url" class="input-text" placeholder="http://192.168.1.10:3456" />
+          </label>
+          <div class="modal-actions">
+            <button type="submit" class="btn btn-primary">Kết nối Server Vux</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Manual Builder Preview Modal -->
+    <div id="manualPreviewModal" class="modal-backdrop is-hidden no-print" role="dialog" aria-modal="true" aria-labelledby="manualPreviewTitle">
+      <div class="modal-card modal-card-lg">
+        <div class="modal-head">
+          <div>
+            <h3 id="manualPreviewTitle" class="modal-title">Xem trước &amp; Kiểm tra đề</h3>
+            <p id="manualPreviewSummary" class="muted"></p>
+          </div>
+          <button type="button" id="btnCloseManualPreview" class="btn btn-icon btn-sm" aria-label="Đóng">✕</button>
+        </div>
+        <div id="manualPreviewAlerts" class="mt-sm"></div>
+        <div id="manualPreviewBody" class="preview-q-list mt-md"></div>
+      </div>
+    </div>
+
+    <!-- Teacher Test Config Modal -->
+    <div id="testConfigModal" class="modal-backdrop is-hidden no-print" role="dialog" aria-modal="true" aria-labelledby="testConfigModalTitle">
+      <div class="modal-card modal-card-lg">
+        <div class="modal-head">
+          <div>
+            <h3 id="testConfigModalTitle" class="modal-title">Cấu hình bài kiểm tra</h3>
+            <p class="muted">Điều chỉnh thời lượng, trạng thái, hạn nộp, lớp áp dụng và mã truy cập.</p>
+          </div>
+          <button type="button" id="btnCloseTestConfigModal" class="btn btn-icon btn-sm" aria-label="Đóng">✕</button>
+        </div>
+        <form id="formTestConfig" class="form-stack">
+          <label class="field">
+            <span>Thời lượng làm bài (phút)</span>
+            <input id="modalTestDuration" type="number" min="1" max="600" class="input-text" required />
+          </label>
+          <div id="modalTestConfigFields"></div>
+          <div class="modal-actions">
+            <button type="button" id="btnCancelTestConfig" class="btn btn-outline">Hủy</button>
+            <button type="submit" class="btn btn-primary">💾 Lưu cấu hình</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Attempt Detail Modal (Teacher viewing student attempt) -->
+    <div id="attemptDetailModal" class="modal-backdrop is-hidden no-print" role="dialog" aria-modal="true" aria-labelledby="attemptDetailTitle">
+      <div class="modal-card modal-card-lg">
+        <div class="modal-head">
+          <div>
+            <h3 id="attemptDetailTitle" class="modal-title">Chi tiết bài làm</h3>
+            <p id="attemptDetailMeta" class="muted"></p>
+          </div>
+          <button type="button" id="btnCloseAttemptDetail" class="btn btn-icon btn-sm" aria-label="Đóng">✕</button>
+        </div>
+        <div id="attemptDetailBody" class="preview-q-list mt-sm"></div>
+      </div>
+    </div>
+
+    <!-- Reset Student Password Modal -->
+    <div id="studentResetPwdModal" class="modal-backdrop is-hidden no-print" role="dialog" aria-modal="true" aria-labelledby="studentResetPwdTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="studentResetPwdTitle" class="modal-title">Đặt lại mật khẩu học sinh</h3>
+          <button type="button" id="btnCloseStuPwdModal" class="btn btn-icon btn-sm" aria-label="Đóng">✕</button>
+        </div>
+        <form id="formStudentResetPwd" class="form-stack">
+          <label class="field">
+            <span>Mật khẩu mới (tối thiểu 4 ký tự)</span>
+            <div class="input-password-wrap">
+              <input id="studentResetPwdInput" type="password" class="input-text" required />
+              <button type="button" class="pwd-toggle-btn" data-toggle-pwd="studentResetPwdInput" aria-label="Hiện hoặc ẩn mật khẩu" aria-pressed="false">👁️</button>
+            </div>
+          </label>
+          <div class="modal-actions">
+            <button type="button" id="btnCancelStuPwd" class="btn btn-outline">Hủy</button>
+            <button type="submit" class="btn btn-primary">Lưu mật khẩu</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Edit Student Info Modal -->
+    <div id="studentEditModal" class="modal-backdrop is-hidden no-print" role="dialog" aria-modal="true" aria-labelledby="studentEditTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="studentEditTitle" class="modal-title">Sửa thông tin học sinh</h3>
+          <button type="button" id="btnCloseStuEditModal" class="btn btn-icon btn-sm" aria-label="Đóng">✕</button>
+        </div>
+        <form id="formStudentEdit" class="form-stack">
+          <label class="field">
+            <span>Họ và tên</span>
+            <input id="editStuFullName" type="text" class="input-text" required />
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>Lớp</span>
+              <input id="editStuClassName" type="text" class="input-text" />
+            </label>
+            <label class="field">
+              <span>Mã học sinh</span>
+              <input id="editStuCode" type="text" class="input-text" />
+            </label>
+          </div>
+          <div class="modal-actions">
+            <button type="button" id="btnCancelStuEdit" class="btn btn-outline">Hủy</button>
+            <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Share Exam Modal (Server Classroom Link + Serverless #share Link) -->
+    <div id="shareExamModal" class="modal-backdrop is-hidden no-print" role="dialog" aria-modal="true" aria-labelledby="shareExamModalTitle">
+      <div class="modal-card modal-card-lg">
+        <div class="modal-head">
+          <div>
+            <h3 id="shareExamModalTitle" class="modal-title">Giao đề cho Học sinh</h3>
+            <p id="shareExamMeta" class="muted"></p>
+          </div>
+          <button type="button" id="btnCloseShareExamModal" class="btn btn-icon btn-sm" aria-label="Đóng">✕</button>
+        </div>
+
+        <div id="shareServerSection" class="mb-md is-hidden">
+          <div class="moet-spec-box">
+            <strong>🌐 Cách 1 · Link Phòng học Online (Khuyên dùng khi có Server):</strong>
+            <span class="muted">Học sinh mở link là tự kết nối vào Server Vux của bạn, làm bài và điểm tự động gửi về Bảng điểm.</span>
+          </div>
+          <div class="share-link-box mt-sm">
+            <input id="shareServerLinkInput" type="text" class="input-text" readonly />
+            <button type="button" id="btnCopyServerShareLink" class="btn btn-primary btn-sm">📋 Sao chép Link Server</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="moet-spec-box">
+            <strong>🔗 Cách 2 · Link Đề Độc lập (Hoạt động mọi lúc không cần Server):</strong>
+            <span class="muted">Chứa toàn bộ đề thi (mã truy cập nếu có được bảo vệ bằng mã băm SHA-256). Học sinh mở link gửi qua Zalo/Messenger là làm bài ngay, sau đó gửi lại mã Phiếu điểm <code>VUX-KQ1...</code> để bạn nhập vào Bảng điểm.</span>
+          </div>
+          <div class="share-link-box mt-sm">
+            <textarea id="sharePackageLinkInput" class="input-textarea" rows="3" readonly></textarea>
+            <div class="btn-row mt-sm">
+              <button type="button" id="btnCopyShareLink" class="btn btn-green btn-sm">📋 Sao chép Link giao đề</button>
+              <button type="button" id="btnNativeShareLink" class="btn btn-tonal btn-sm">📤 Chia sẻ nhanh</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="moet-spec-box mt-md">
+          <strong>☁️ Mẹo mở Server Online 24/7 miễn phí:</strong>
+          <span class="muted">Repo đã có sẵn <code>Dockerfile</code> &amp; <code>render.yaml</code> để triển khai miễn phí lên Render/Cloud Run, rồi dán URL server vào nút <strong>⚡ Web Độc lập / 🖥️ Server Vux</strong> trên thanh tiêu đề.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Import Student Score Receipts Modal -->
+    <div id="importReceiptsModal" class="modal-backdrop is-hidden no-print" role="dialog" aria-modal="true" aria-labelledby="importReceiptsTitle">
+      <div class="modal-card modal-card-lg">
+        <div class="modal-head">
+          <div>
+            <h3 id="importReceiptsTitle" class="modal-title">Nhập phiếu điểm từ Học sinh</h3>
+            <p class="muted">Dán một hoặc nhiều mã <code>VUX-KQ1....</code> do học sinh gửi (có thể dán cả đoạn tin nhắn Zalo).</p>
+          </div>
+          <button type="button" id="btnCloseImportReceiptsModal" class="btn btn-icon btn-sm" aria-label="Đóng">✕</button>
+        </div>
+        <form id="formImportReceipts" class="form-stack">
+          <label class="field">
+            <span>Nội dung chứa mã phiếu điểm VUX-KQ1</span>
+            <textarea id="importReceiptsTextarea" class="input-textarea" rows="6" placeholder="Dán 1 hoặc nhiều mã VUX-KQ1.... vào đây..." required></textarea>
+          </label>
+          <div class="modal-actions">
+            <button type="button" id="btnCancelImportReceipts" class="btn btn-outline">Hủy</button>
+            <button type="submit" id="btnSubmitImportReceipts" class="btn btn-primary">📥 Nhập vào Bảng điểm</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Shortcuts & Quick Guide Modal -->
+    <div id="shortcutsModal" class="modal-backdrop is-hidden no-print" role="dialog" aria-modal="true" aria-labelledby="shortcutsModalTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <h3 id="shortcutsModalTitle" class="modal-title">Phím tắt &amp; Hướng dẫn Vux</h3>
+            <p class="muted">Làm bài nhanh hơn và nắm rõ thang điểm Bộ GD&amp;ĐT 2018.</p>
+          </div>
+          <button type="button" id="btnCloseShortcutsModal" class="btn btn-icon btn-sm" aria-label="Đóng">✕</button>
+        </div>
+        <div class="shortcuts-list">
+          <div class="shortcut-row"><span>Chọn đáp án trắc nghiệm</span><span><kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd> hoặc <kbd>1</kbd>–<kbd>4</kbd></span></div>
+          <div class="shortcut-row"><span>Chuyển câu trước / sau</span><span><kbd>←</kbd> / <kbd>→</kbd></span></div>
+          <div class="shortcut-row"><span>Đánh dấu xem lại câu hiện tại</span><span><kbd>F</kbd></span></div>
+          <div class="shortcut-row"><span>Đóng hộp thoại / Bảng câu hỏi</span><span><kbd>Esc</kbd></span></div>
+        </div>
+        <div class="moet-spec-box mt-md">
+          <strong>Thang điểm chuẩn THPT QG (28 câu · 50 phút):</strong><br />
+          • Phần I: 18 câu trắc nghiệm (0,25đ/câu)<br />
+          • Phần II: 4 câu Đúng/Sai 4 ý (đúng 1 ý: 0,1đ · 2 ý: 0,25đ · 3 ý: 0,5đ · 4 ý: 1,0đ)<br />
+          • Phần III: 6 câu trả lời ngắn (0,25đ/câu · tối đa 4 ký tự)
+        </div>
+        <div class="moet-spec-box mt-sm">
+          <strong>2 chế độ hoạt động:</strong><br />
+          • <strong>Web Độc lập / Offline:</strong> chạy ngay trên trình duyệt, dữ liệu lưu cục bộ trên thiết bị.<br />
+          • <strong>Server Vux:</strong> kết nối về server Node.js dùng chung cho cả lớp học.
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="toast-container no-print" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
