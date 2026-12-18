@@ -7,6 +7,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_AI_BASE_URL,
@@ -75,21 +76,57 @@ class HttpError extends Error {
 function setCorsHeaders(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, If-None-Match');
+  res.setHeader('Access-Control-Expose-Headers', 'ETag');
   res.setHeader('Access-Control-Max-Age', '86400');
 }
 
 function sendJson(res, status, data) {
-  const body = JSON.stringify(data);
-  res.writeHead(status, {
+  const rawBuf = Buffer.from(JSON.stringify(data), 'utf8');
+  const headers = {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, If-None-Match',
+    'Access-Control-Expose-Headers': 'ETag',
     'Access-Control-Max-Age': '86400'
-  });
-  res.end(body);
+  };
+
+  if (status === 200 && res._reqMethod === 'GET' && rawBuf.length >= 1024) {
+    const etag = `W/"${crypto.createHash('sha1').update(rawBuf).digest('hex').slice(0, 20)}"`;
+    headers.ETag = etag;
+    if (res._ifNoneMatch && res._ifNoneMatch === etag) {
+      res.writeHead(304, headers);
+      res.end();
+      return;
+    }
+  }
+
+  if (res._reqMethod === 'HEAD') {
+    res.writeHead(status, headers);
+    res.end();
+    return;
+  }
+
+  let outBuf = rawBuf;
+  const ae = String(res._acceptEncoding || '');
+  if (rawBuf.length >= 1024) {
+    if (/\bbr\b/i.test(ae)) {
+      outBuf = zlib.brotliCompressSync(rawBuf, {
+        params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 }
+      });
+      headers['Content-Encoding'] = 'br';
+      headers.Vary = 'Accept-Encoding';
+    } else if (/\bgzip\b/i.test(ae)) {
+      outBuf = zlib.gzipSync(rawBuf, { level: 6 });
+      headers['Content-Encoding'] = 'gzip';
+      headers.Vary = 'Accept-Encoding';
+    }
+  }
+  headers['Content-Length'] = outBuf.length;
+  res.writeHead(status, headers);
+  res.end(outBuf);
 }
 
 async function readJsonBody(req, maxBytes = 1_048_576) {
@@ -505,6 +542,9 @@ export function createAppServer({
   if (enableScheduler) scheduler.start();
 
   const server = http.createServer(async (req, res) => {
+    res._acceptEncoding = String(req.headers['accept-encoding'] || '');
+    res._ifNoneMatch = String(req.headers['if-none-match'] || '');
+    res._reqMethod = req.method || 'GET';
     const urlObj = new URL(req.url || '/', 'http://localhost');
     const pathname = urlObj.pathname;
     const method = req.method || 'GET';
@@ -522,10 +562,18 @@ export function createAppServer({
       // ---------------------------------------------------------------------
 
       if (pathname === '/api/health' && (method === 'GET' || method === 'HEAD')) {
+        const stateRev = crypto
+          .createHash('sha1')
+          .update(
+            `${store.data.exams.length}:${store.data.exams[0]?.id || ''}:${store.data.exams[0]?.updatedAt || ''}:${store.data.users.length}:${store.data.practiceAttempts.length}:${store.data.testAttempts.length}`
+          )
+          .digest('hex')
+          .slice(0, 12);
         return sendJson(res, 200, {
           ok: true,
           app: 'Vux',
           now: new Date().toISOString(),
+          stateRev,
           examCount: store.data.exams.length,
           attemptCount: store.data.practiceAttempts.length + store.data.testAttempts.length,
           practiceAttemptCount: store.data.practiceAttempts.length,

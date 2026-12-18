@@ -61,6 +61,7 @@ import {
 } from './vux-teacher.js';
 
 const IS_ANTIGEM = typeof window !== 'undefined' && Boolean(window.AntiGem);
+const EPHEMERAL_TUNNEL_RE = /(\.lhr\.life|\.pinggy\.net|\.pinggy\.link|\.serveousercontent\.com)$/i;
 const THEME_STORAGE_KEY = 'vatly_theme';
 const FONT_SIZE_STORAGE_KEY = 'vatly_exam_font_size';
 const DRAFT_OWNER_PREFIX = 'vux_draft_owner_';
@@ -131,6 +132,7 @@ const state = {
   preferredAuthRole: 'student',
   lastSharePackageLink: '',
   lastShareServerLink: '',
+  lastServerRev: '',
   pendingImportSource: ''
 };
 
@@ -513,7 +515,7 @@ async function initDeepLinksAndAutoDiscovery() {
 
     if (!connectedViaDiscovery) {
       const existingSrv = getRuntimeServerUrl(false);
-      if (existingSrv && /\.lhr\.life$/i.test(existingSrv)) {
+      if (existingSrv && EPHEMERAL_TUNNEL_RE.test(existingSrv)) {
         try {
           const prevRes = await fetch(`${existingSrv}/api/health`, { signal: AbortSignal.timeout(3000) });
           const prevData = await prevRes.json().catch(() => null);
@@ -712,7 +714,7 @@ async function checkAuthAndBoot({
       setRuntimeMode(false, 'offline');
       return checkAuthAndBoot({ preferredRole: state.preferredAuthRole, skipAutoQuickResume });
     }
-    if (!IS_ANTIGEM && isStaticWebHost() && !isWebManualOffline() && /\.lhr\.life$/i.test(serverUrl || '')) {
+    if (!IS_ANTIGEM && isStaticWebHost() && !isWebManualOffline() && EPHEMERAL_TUNNEL_RE.test(serverUrl || '')) {
       setRuntimeServerUrl(false, '');
       setRuntimeMode(false, 'offline');
       showToast('Máy chủ tạm nghỉ — đang mở kho đề trên Web.', 'info');
@@ -4374,11 +4376,15 @@ async function bootstrap() {
   await initDeepLinksAndAutoDiscovery();
   await checkAuthAndBoot();
 
-  // Periodic background refresh when authenticated in server mode
+  // Periodic lightweight background poll when authenticated in server mode
   setInterval(async () => {
     if (!state.user || state.activeExam) return;
     if (getMiniAppRuntimeMode(IS_ANTIGEM) !== 'server') return;
     try {
+      const health = await apiRequest('GET', '/api/health');
+      if (health?.stateRev && health.stateRev === state.lastServerRev) return;
+      state.lastServerRev = health?.stateRev || '';
+
       const prevExamLen = state.exams.length;
       const prevAttemptLen = state.attempts.length;
       const prevAttemptTopId = state.attempts[0]?.id || null;
@@ -4417,7 +4423,7 @@ async function bootstrap() {
     } catch {
       // silent background poll
     }
-  }, 30_000);
+  }, 45_000);
 }
 
 bootstrap();
