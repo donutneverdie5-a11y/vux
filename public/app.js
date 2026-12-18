@@ -499,7 +499,7 @@ async function initDeepLinksAndAutoDiscovery() {
         const candidate = disc?.serverUrl ? normalizeServerUrl(disc.serverUrl) : '';
         if (candidate) {
           const healthRes = await fetch(`${candidate}/api/health`, {
-            signal: AbortSignal.timeout(5000)
+            signal: AbortSignal.timeout(7500)
           });
           const healthData = await healthRes.json().catch(() => null);
           if (healthRes.ok && healthData?.app === 'Vux') {

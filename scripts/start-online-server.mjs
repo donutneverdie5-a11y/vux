@@ -22,11 +22,11 @@ const waitMs = (ms) => new Promise((r) => setTimeout(r, ms));
 const FORCE_RESTART = process.argv.includes('--restart');
 
 function extractTunnelUrl(logText) {
-  const pinggyNet = logText.match(/https:\/\/[a-z0-9-]+\.free\.pinggy\.net/i);
-  if (pinggyNet) return pinggyNet[0];
-  const pinggyLink = logText.match(/https:\/\/[a-z0-9-]+\.(?:a\.free\.pinggy\.link|run\.pinggy-free\.link)/i);
-  if (pinggyLink) return pinggyLink[0];
-  const lhr = logText.match(/https:\/\/(?:[a-z0-9-]+\.)+lhr\.life/i);
+  const tunneledLine =
+    String(logText || '')
+      .split(/\r?\n/)
+      .find((l) => /tunneled/i.test(l) && /lhr\.life/i.test(l)) || '';
+  const lhr = tunneledLine.match(/https:\/\/(?:[a-z0-9-]+\.)+lhr\.life/i);
   return lhr ? lhr[0] : '';
 }
 
@@ -47,10 +47,19 @@ function killPidFile(pidPath) {
   }
 }
 
-async function checkVuxHealth(baseUrl, timeoutMs = 4000) {
+async function checkVuxHealth(baseUrl, timeoutMs = 6000) {
   try {
-    const res = await fetch(`${baseUrl}/api/health`, { signal: AbortSignal.timeout(timeoutMs) });
+    const res = await fetch(`${baseUrl}/api/health`, {
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: {
+        'User-Agent': 'Mozilla/5.0 Chrome/125.0',
+        Origin: 'https://donutneverdie5-a11y.github.io'
+      }
+    });
     if (!res.ok) return false;
+    if (!baseUrl.startsWith('http://127.') && res.headers.get('access-control-allow-origin') !== '*') {
+      return false;
+    }
     const data = await res.json().catch(() => null);
     return data?.ok === true && data?.app === 'Vux';
   } catch {
@@ -123,20 +132,6 @@ async function ensureHttpsTunnel() {
     }
   }
 
-  // Prefer unthrottled Pinggy HTTPS tunnel first, fallback to localhost.run
-  const pinggyUrl = await trySpawnTunnel([
-    '-p', '443',
-    '-o', 'StrictHostKeyChecking=no',
-    '-o', 'UserKnownHostsFile=/dev/null',
-    '-o', 'ServerAliveInterval=30',
-    '-o', 'ExitOnForwardFailure=yes',
-    '-o', 'ConnectTimeout=8',
-    '-T',
-    '-R0:127.0.0.1:' + PORT,
-    'a.pinggy.io'
-  ], 18);
-  if (pinggyUrl) return pinggyUrl;
-
   return trySpawnTunnel([
     '-o', 'StrictHostKeyChecking=no',
     '-o', 'UserKnownHostsFile=/dev/null',
@@ -146,7 +141,7 @@ async function ensureHttpsTunnel() {
     '-T',
     '-R', `80:127.0.0.1:${PORT}`,
     'nokey@localhost.run'
-  ], 24);
+  ], 26);
 }
 
 async function main() {
