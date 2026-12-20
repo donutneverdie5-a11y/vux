@@ -542,6 +542,77 @@ export function saveMiniAppStore(data) {
   localStorage.setItem(MINIAPP_STORAGE_KEY, JSON.stringify(data));
 }
 
+export function mergePublicExamsFeed(feed) {
+  const incomingList = Array.isArray(feed?.exams) ? feed.exams : [];
+  const rev = String(feed?.rev || '');
+  const store = loadMiniAppStore();
+  let addedCount = 0;
+  let updatedCount = 0;
+
+  const byId = new Map();
+  const byTag = new Map();
+  store.exams.forEach((e, idx) => {
+    if (e?.id) byId.set(e.id, idx);
+    if (e?.kind === 'practice' && e?.scheduleTag) byTag.set(e.scheduleTag, idx);
+  });
+
+  const toAdd = [];
+  for (const raw of incomingList) {
+    if (!raw || typeof raw !== 'object') continue;
+    if (raw.kind !== 'practice' || raw.status !== 'published') continue;
+    if (!raw.id || !Array.isArray(raw.questions) || raw.questions.length === 0) continue;
+
+    const clean = normalizeExamMetadata(
+      {
+        ...raw,
+        kind: 'practice',
+        status: 'published',
+        createdBy: null,
+        createdByRole: 'system',
+        testConfig: {
+          maxAttempts: 0,
+          opensAt: null,
+          closesAt: null,
+          allowedClasses: [],
+          accessCode: '',
+          showSolutionsAfterSubmit: true
+        }
+      },
+      { kind: 'practice', status: 'published', createdBy: null, createdByRole: 'system' }
+    );
+
+    const existingIdx = byId.has(clean.id)
+      ? byId.get(clean.id)
+      : clean.scheduleTag && byTag.has(clean.scheduleTag)
+        ? byTag.get(clean.scheduleTag)
+        : -1;
+
+    if (existingIdx >= 0) {
+      const existing = store.exams[existingIdx];
+      if (existing.kind !== 'practice' || existing.createdByRole === 'teacher') continue;
+      const incomingTs = Date.parse(clean.updatedAt || clean.createdAt || 0) || 0;
+      const existingTs = Date.parse(existing.updatedAt || existing.createdAt || 0) || 0;
+      if (incomingTs > existingTs) {
+        store.exams[existingIdx] = clean;
+        updatedCount += 1;
+      }
+      continue;
+    }
+
+    toAdd.push(clean);
+    addedCount += 1;
+  }
+
+  if (addedCount > 0 || updatedCount > 0) {
+    store.exams = [...toAdd, ...store.exams].sort(
+      (a, b) => (Date.parse(b?.createdAt || 0) || 0) - (Date.parse(a?.createdAt || 0) || 0)
+    );
+    saveMiniAppStore(store);
+  }
+
+  return { addedCount, updatedCount, rev, totalExams: store.exams.length };
+}
+
 // ---------------------------------------------------------------------------
 // Request Parsing, Grading & State Building Helpers
 // ---------------------------------------------------------------------------

@@ -31,7 +31,8 @@ const FILES_TO_SYNC = [
   'text-parser.js',
   'ai-helper.js',
   'share-codec.js',
-  'server-discovery.json'
+  'server-discovery.json',
+  'exams-feed.json'
 ];
 
 fs.mkdirSync(MINIAPP_DIR, { recursive: true });

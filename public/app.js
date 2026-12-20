@@ -34,7 +34,7 @@ import {
   buildRetryWrongExam,
   paginateItems
 } from './exam-session.js';
-import { handleMiniAppLocalRequest, syncMiniAppBackgroundTask } from './vux-miniapp-local.js';
+import { handleMiniAppLocalRequest, mergePublicExamsFeed, syncMiniAppBackgroundTask } from './vux-miniapp-local.js';
 import {
   encodeShareExamPackage,
   decodeShareExamPackage,
@@ -142,11 +142,18 @@ const state = {
   lastSharePackageLink: '',
   lastShareServerLink: '',
   lastServerRev: '',
+  lastFeedRev: '',
+  pendingLiveSync: false,
+  sseConnected: false,
   pendingImportSource: ''
 };
 
 let teacherCtrl = null;
 let isHandlingSessionExpiry = false;
+let liveEventSource = null;
+let liveSyncInFlight = false;
+let liveSyncQueued = false;
+let lastFeedCheckAt = 0;
 
 // ---------------------------------------------------------------------------
 // Unified API Transport (Server REST vs AntiGem Offline Local Store)
@@ -241,6 +248,7 @@ function handleSessionExpired(reason) {
 }
 
 function resetUserSessionState() {
+  stopLiveSync();
   if (state.activeExam) exitExamView(true);
   state.user = null;
   state.exams = [];
@@ -253,6 +261,9 @@ function resetUserSessionState() {
   state.settings = { hasGeminiApiKey: false, geminiKeyHint: '', customUrls: [] };
   state.activeTab = 'library';
   state.libraryPage = 1;
+  state.lastServerRev = '';
+  state.lastFeedRev = '';
+  state.pendingLiveSync = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -660,6 +671,7 @@ async function checkAuthAndBoot({
       if (IS_ANTIGEM && mode === 'offline' && state.schedule && state.user.role === 'teacher') {
         await syncMiniAppBackgroundTask(state.schedule);
       }
+      startLiveSync();
       await processPendingSharedOrTargetExam();
       return;
     }
@@ -2203,6 +2215,14 @@ function exitExamView(silent = false) {
 
   renderExamList();
   if (!silent) switchTab(state.activeTab || 'library');
+  if (!silent && state.pendingLiveSync && state.user) {
+    state.pendingLiveSync = false;
+    if (getMiniAppRuntimeMode(IS_ANTIGEM) === 'server') {
+      syncServerStateNow({ force: true });
+    } else {
+      syncStaticExamsFeed({ force: true });
+    }
+  }
 }
 
 function getExamSectionMeta(exam) {
@@ -4298,6 +4318,161 @@ Câu 1: Chất phóng xạ có chu kì bán rã $T = 8\\text{ ngày}$, khối l�
   window.addEventListener('pagehide', saveActiveDraftIfProgressed);
 }
 
+function stopLiveSync() {
+  if (liveEventSource) {
+    try {
+      liveEventSource.close();
+    } catch {
+      // ignore close errors
+    }
+    liveEventSource = null;
+  }
+  state.sseConnected = false;
+}
+
+async function syncServerStateNow({ nextRev = '', force = false } = {}) {
+  if (!state.user || getMiniAppRuntimeMode(IS_ANTIGEM) !== 'server') return;
+  if (state.activeExam) {
+    state.pendingLiveSync = true;
+    return;
+  }
+  if (liveSyncInFlight) {
+    liveSyncQueued = true;
+    return;
+  }
+  liveSyncInFlight = true;
+  try {
+    let resolvedRev = nextRev;
+    if (!resolvedRev) {
+      const health = await apiRequest('GET', '/api/health');
+      resolvedRev = health?.stateRev || '';
+    }
+    if (!force && resolvedRev && resolvedRev === state.lastServerRev) return;
+
+    const prevExamLen = state.exams.length;
+    const prevExamSig = JSON.stringify(state.exams.map((e) => [e.id, e.status, e.updatedAt, e.title]));
+    const prevAttemptLen = state.attempts.length;
+    const prevAttemptTopId = state.attempts[0]?.id || null;
+    const prevUserCount = state.users.length;
+    const data = await apiRequest('GET', '/api/state');
+    const nextExams = data.exams || [];
+    const nextAttempts = data.attempts || [];
+    const nextUsers = data.users || [];
+
+    state.lastServerRev = resolvedRev;
+    state.pendingLiveSync = false;
+
+    const examsChanged =
+      nextExams.length !== prevExamLen ||
+      JSON.stringify(nextExams.map((e) => [e.id, e.status, e.updatedAt, e.title])) !== prevExamSig;
+    const attemptsChanged =
+      nextAttempts.length !== prevAttemptLen || (nextAttempts[0]?.id || null) !== prevAttemptTopId;
+    const usersChanged = nextUsers.length !== prevUserCount;
+
+    if (examsChanged || attemptsChanged || usersChanged) {
+      state.exams = nextExams;
+      state.attempts = nextAttempts;
+      state.practiceAttempts = data.practiceAttempts || state.practiceAttempts;
+      state.testAttempts = data.testAttempts || state.testAttempts;
+      state.users = nextUsers;
+      state.schedule = data.schedule || state.schedule;
+      state.scheduleLogs = data.scheduleLogs || state.scheduleLogs;
+      renderExamList();
+      if (state.user.role === 'teacher') {
+        renderSchedulePanel();
+        teacherCtrl?.renderTeacherDashboard();
+      }
+      if (nextExams.length > prevExamLen) {
+        showToast(`Kho đề Vux vừa cập nhật (+${nextExams.length - prevExamLen} đề mới)!`, 'success');
+      } else if (examsChanged) {
+        showToast('Kho đề Vux vừa có cập nhật mới!', 'info');
+      }
+    }
+  } catch {
+    // silent live sync failure; fallback poll will retry
+  } finally {
+    liveSyncInFlight = false;
+    if (liveSyncQueued && !state.activeExam && state.user) {
+      liveSyncQueued = false;
+      syncServerStateNow();
+    }
+  }
+}
+
+async function syncStaticExamsFeed({ force = false } = {}) {
+  if (!state.user || getMiniAppRuntimeMode(IS_ANTIGEM) !== 'offline') return;
+  if (IS_ANTIGEM && !isStaticWebHost()) return;
+  if (state.activeExam) {
+    state.pendingLiveSync = true;
+    return;
+  }
+  if (liveSyncInFlight) return;
+  const nowMs = Date.now();
+  if (!force && nowMs - lastFeedCheckAt < 55_000) return;
+  lastFeedCheckAt = nowMs;
+  liveSyncInFlight = true;
+  try {
+    const res = await fetch(`./exams-feed.json?t=${nowMs}`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!res.ok) return;
+    const feed = await res.json().catch(() => null);
+    if (!feed || !Array.isArray(feed.exams)) return;
+    if (!force && feed.rev && feed.rev === state.lastFeedRev) return;
+    const merged = mergePublicExamsFeed(feed);
+    state.lastFeedRev = String(feed.rev || '');
+    state.pendingLiveSync = false;
+    if (merged.addedCount > 0 || merged.updatedCount > 0) {
+      await refreshState();
+      if (merged.addedCount > 0) {
+        showToast(`Đã đồng bộ ${merged.addedCount} đề mới lên web!`, 'success');
+      }
+    }
+  } catch {
+    // offline or feed unavailable
+  } finally {
+    liveSyncInFlight = false;
+  }
+}
+
+function startLiveSync() {
+  stopLiveSync();
+  if (!state.user) return;
+  const mode = getMiniAppRuntimeMode(IS_ANTIGEM);
+  if (mode === 'offline') {
+    syncStaticExamsFeed({ force: true });
+    return;
+  }
+  if (typeof EventSource === 'undefined') return;
+  const baseUrl = getRuntimeServerUrl(IS_ANTIGEM);
+  if ((IS_ANTIGEM || isStaticWebHost()) && !baseUrl) return;
+  try {
+    const es = new EventSource(`${baseUrl}/api/events`);
+    liveEventSource = es;
+    es.onopen = () => {
+      if (liveEventSource === es) state.sseConnected = true;
+    };
+    es.addEventListener('state', (evt) => {
+      if (liveEventSource !== es) return;
+      state.sseConnected = true;
+      try {
+        const payload = JSON.parse(evt.data || '{}');
+        if (payload?.stateRev && payload.stateRev !== state.lastServerRev) {
+          syncServerStateNow({ nextRev: payload.stateRev });
+        }
+      } catch {
+        // ignore malformed SSE event
+      }
+    });
+    es.onerror = () => {
+      if (liveEventSource === es) state.sseConnected = false;
+    };
+  } catch {
+    state.sseConnected = false;
+  }
+}
+
 async function bootstrap() {
   initTheme();
   initExamFontSize();
@@ -4360,6 +4535,7 @@ async function bootstrap() {
       if (IS_ANTIGEM && getMiniAppRuntimeMode(true) === 'offline' && state.schedule && user.role === 'teacher') {
         await syncMiniAppBackgroundTask(state.schedule);
       }
+      startLiveSync();
       await processPendingSharedOrTargetExam();
     },
     onLogoutComplete: async () => {
@@ -4401,54 +4577,35 @@ async function bootstrap() {
   await initDeepLinksAndAutoDiscovery();
   await checkAuthAndBoot();
 
-  // Periodic lightweight background poll when authenticated in server mode
-  setInterval(async () => {
-    if (!state.user || state.activeExam) return;
-    if (getMiniAppRuntimeMode(IS_ANTIGEM) !== 'server') return;
-    try {
-      const health = await apiRequest('GET', '/api/health');
-      if (health?.stateRev && health.stateRev === state.lastServerRev) return;
-      state.lastServerRev = health?.stateRev || '';
-
-      const prevExamLen = state.exams.length;
-      const prevAttemptLen = state.attempts.length;
-      const prevAttemptTopId = state.attempts[0]?.id || null;
-      const prevUserCount = state.users.length;
-      const data = await apiRequest('GET', '/api/state');
-      const nextExams = data.exams || [];
-      const nextAttempts = data.attempts || [];
-      const nextUsers = data.users || [];
-
-      const examsChanged =
-        nextExams.length !== prevExamLen ||
-        JSON.stringify(nextExams.map((e) => [e.id, e.status, e.updatedAt])) !==
-          JSON.stringify(state.exams.map((e) => [e.id, e.status, e.updatedAt]));
-      const attemptsChanged =
-        nextAttempts.length !== prevAttemptLen ||
-        (nextAttempts[0]?.id || null) !== prevAttemptTopId;
-      const usersChanged = nextUsers.length !== prevUserCount;
-
-      if (examsChanged || attemptsChanged || usersChanged) {
-        state.exams = nextExams;
-        state.attempts = nextAttempts;
-        state.practiceAttempts = data.practiceAttempts || state.practiceAttempts;
-        state.testAttempts = data.testAttempts || state.testAttempts;
-        state.users = nextUsers;
-        state.schedule = data.schedule || state.schedule;
-        state.scheduleLogs = data.scheduleLogs || state.scheduleLogs;
-        renderExamList();
-        if (state.user.role === 'teacher') {
-          renderSchedulePanel();
-          teacherCtrl?.renderTeacherDashboard();
-        }
-        if (nextExams.length > prevExamLen) {
-          showToast('Kho đề Vux vừa có cập nhật mới!', 'success');
-        }
-      }
-    } catch {
-      // silent background poll
+  // Real-time sync listeners (SSE + tab focus + network reconnect + fallback poll)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !state.user) return;
+    if (getMiniAppRuntimeMode(IS_ANTIGEM) === 'server') {
+      syncServerStateNow();
+    } else {
+      syncStaticExamsFeed();
     }
-  }, 45_000);
+  });
+  window.addEventListener('online', () => {
+    if (!state.user) return;
+    if (getMiniAppRuntimeMode(IS_ANTIGEM) === 'server') {
+      startLiveSync();
+      syncServerStateNow();
+    } else {
+      syncStaticExamsFeed({ force: true });
+    }
+  });
+  window.addEventListener('beforeunload', stopLiveSync);
+
+  setInterval(() => {
+    if (!state.user || state.activeExam || document.hidden) return;
+    if (getMiniAppRuntimeMode(IS_ANTIGEM) === 'server') {
+      if (liveEventSource && liveEventSource.readyState === 1 && state.sseConnected) return;
+      syncServerStateNow();
+    } else {
+      syncStaticExamsFeed();
+    }
+  }, 30_000);
 }
 
 bootstrap();

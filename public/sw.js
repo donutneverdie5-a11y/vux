@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vux-v10';
+const CACHE_NAME = 'vux-v11';
 const APP_SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -56,8 +56,14 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache API endpoints, live server discovery metadata, or range/video media requests
-  if (url.pathname.includes('/api/') || url.pathname.endsWith('/server-discovery.json')) return;
+  // Never cache API endpoints, live server discovery/feed metadata, or range/video media requests
+  if (
+    url.pathname.includes('/api/') ||
+    url.pathname.endsWith('/server-discovery.json') ||
+    url.pathname.endsWith('/exams-feed.json')
+  ) {
+    return;
+  }
   if (req.headers.has('range') || url.pathname.endsWith('.webm') || url.pathname.endsWith('.mp4')) return;
 
   // Network-first strategy for HTML, JS, CSS, and static shell with cache fallback

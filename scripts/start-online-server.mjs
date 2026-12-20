@@ -78,7 +78,12 @@ async function ensureLocalServer() {
     cwd: ROOT_DIR,
     detached: true,
     stdio: 'ignore',
-    env: { ...process.env, PORT: String(PORT), HOST: '0.0.0.0' }
+    env: {
+      ...process.env,
+      PORT: String(PORT),
+      HOST: '0.0.0.0',
+      VUX_AUTO_PUBLISH_WEB: process.env.VUX_AUTO_PUBLISH_WEB ?? '1'
+    }
   });
   child.unref();
   fs.writeFileSync(SERVER_PID_PATH, String(child.pid), 'utf8');

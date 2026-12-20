@@ -116,7 +116,7 @@ test('Server supports video/webm, text/vtt, HEAD, Accept-Ranges, 206 Partial Con
 
     // 6. Service Worker invariants
     const swSrc = fs.readFileSync(path.join(PUBLIC_DIR, 'sw.js'), 'utf8');
-    assert.match(swSrc, /CACHE_NAME\s*=\s*'vux-v10'/);
+    assert.match(swSrc, /CACHE_NAME\s*=\s*'vux-v11'/);
     assert.match(swSrc, /headers\.has\(['"]range['"]\)/);
     assert.match(swSrc, /\.webm/);
     assert.match(swSrc, /\.mp4/);

@@ -8,7 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
+import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { writePublicExamsFeedFile } from './scripts/sync-exams-web.mjs';
 import {
   DEFAULT_AI_BASE_URL,
   DEFAULT_AI_MODEL,
@@ -624,6 +626,43 @@ export function createAppServer({
   const scheduler = new PeriodicScheduler(store, schedulerCheckMs);
   if (enableScheduler) scheduler.start();
 
+  const sseClients = new Set();
+  const buildRealtimePayload = () => ({
+    type: 'state',
+    stateRev: store.getStateRev(),
+    examCount: store.data.exams.length,
+    scheduleEnabled: Boolean(store.data.schedule?.enabled),
+    at: new Date().toISOString()
+  });
+  const writeSseStateEvent = (client, payload) => {
+    try {
+      client.write(`event: state\ndata: ${JSON.stringify(payload)}\n\n`);
+    } catch {
+      sseClients.delete(client);
+    }
+  };
+  let lastBroadcastRev = store.getStateRev();
+  const unsubscribeStore = store.onChange(() => {
+    const nextRev = store.getStateRev();
+    if (nextRev === lastBroadcastRev) return;
+    lastBroadcastRev = nextRev;
+    if (sseClients.size === 0) return;
+    const payload = buildRealtimePayload();
+    for (const client of sseClients) {
+      writeSseStateEvent(client, payload);
+    }
+  });
+  const sseHeartbeat = setInterval(() => {
+    for (const client of sseClients) {
+      try {
+        client.write(': ping\n\n');
+      } catch {
+        sseClients.delete(client);
+      }
+    }
+  }, 25_000);
+  sseHeartbeat.unref?.();
+
   const server = http.createServer(async (req, res) => {
     res._acceptEncoding = String(req.headers['accept-encoding'] || '');
     res._ifNoneMatch = String(req.headers['if-none-match'] || '');
@@ -645,13 +684,7 @@ export function createAppServer({
       // ---------------------------------------------------------------------
 
       if (pathname === '/api/health' && (method === 'GET' || method === 'HEAD')) {
-        const stateRev = crypto
-          .createHash('sha1')
-          .update(
-            `${store.data.exams.length}:${store.data.exams[0]?.id || ''}:${store.data.exams[0]?.updatedAt || ''}:${store.data.users.length}:${store.data.practiceAttempts.length}:${store.data.testAttempts.length}`
-          )
-          .digest('hex')
-          .slice(0, 12);
+        const stateRev = store.getStateRev();
         return sendJson(res, 200, {
           ok: true,
           app: 'Vux',
@@ -663,6 +696,23 @@ export function createAppServer({
           testAttemptCount: store.data.testAttempts.length,
           scheduleEnabled: store.data.schedule.enabled
         });
+      }
+
+      if (pathname === '/api/events' && method === 'GET') {
+        setCorsHeaders(res);
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+          'X-Accel-Buffering': 'no'
+        });
+        res.flushHeaders?.();
+        sseClients.add(res);
+        writeSseStateEvent(res, buildRealtimePayload());
+        req.on('close', () => {
+          sseClients.delete(res);
+        });
+        return;
       }
 
       if (pathname === '/api/auth/status' && method === 'GET') {
@@ -1794,8 +1844,67 @@ export function createAppServer({
     }
   });
 
-  server.on('close', () => scheduler.stop());
+  server.on('close', () => {
+    scheduler.stop();
+    unsubscribeStore();
+    clearInterval(sseHeartbeat);
+    for (const client of sseClients) {
+      try {
+        client.end();
+      } catch {
+        // ignore closed sockets
+      }
+    }
+    sseClients.clear();
+  });
   return { server, store, scheduler };
+}
+
+function attachAutoPublishWeb(store, { debounceMs = 8_000 } = {}) {
+  let timer = null;
+  let inFlight = false;
+  let dirty = false;
+
+  const runSync = () => {
+    if (inFlight) {
+      dirty = true;
+      return;
+    }
+    let feedResult;
+    try {
+      feedResult = writePublicExamsFeedFile({ exams: store.data.exams });
+    } catch (err) {
+      console.error(`[Vux auto-publish] Lỗi xuất exams-feed.json: ${err?.message || err}`);
+      return;
+    }
+    if (!feedResult.changed) return;
+
+    inFlight = true;
+    const syncScript = path.join(__dirname, 'scripts', 'sync-exams-web.mjs');
+    execFile(process.execPath, [syncScript, '--sync-miniapp', '--publish', '--force-publish'], { cwd: __dirname }, (err) => {
+      inFlight = false;
+      if (err) {
+        console.error(`[Vux auto-publish] Chưa đẩy được lên web: ${err?.message || err}`);
+      } else {
+        console.log(`[Vux auto-publish] Đã đồng bộ ${feedResult.examCount} đề công khai (rev=${feedResult.rev}) lên web.`);
+      }
+      if (dirty) {
+        dirty = false;
+        schedule();
+      }
+    });
+  };
+
+  const schedule = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = null;
+      runSync();
+    }, debounceMs);
+    timer.unref?.();
+  };
+
+  return store.onChange(schedule);
 }
 
 // Run when executed directly (`node server.js`)
@@ -1803,7 +1912,10 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPat
 if (isMain) {
   const port = Number(process.env.PORT) || 3456;
   const host = process.env.HOST || '0.0.0.0';
-  const { server } = createAppServer();
+  const { server, store } = createAppServer();
+  if (process.env.VUX_AUTO_PUBLISH_WEB === '1') {
+    attachAutoPublishWeb(store);
+  }
   server.listen(port, host, () => {
     console.log(`Vux — Hệ thống học & kiểm tra Vật lý đang chạy tại: http://localhost:${port}`);
   });
