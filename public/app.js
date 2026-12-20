@@ -5,7 +5,16 @@
  *  2) AntiGem Mini App in Offline (1-device) or Server Vux (multi-device) mode
  */
 
-import { LEVELS, TOPICS, FORMATS, generateExam, getTopicsByLevel } from './physics-engine.js';
+import {
+  LEVELS,
+  TOPICS,
+  FORMATS,
+  MIN_DAILY_EXAMS,
+  countDailyGeneratedExams,
+  generateExam,
+  getTopicsByLevel,
+  getVietnamDateKey
+} from './physics-engine.js';
 import { gradeExam, gradeQuestion, computeTopicStats, computeDifficultyStats } from './exam-grader.js';
 import { renderPhysicsText, escapeHtml, formatViNumber } from './math-render.js';
 import { fetchOnlineExam } from './online-fetcher.js';
@@ -1346,6 +1355,7 @@ function renderSchedulePanel() {
   setChk('#schedEnabled', s.enabled);
   setVal('#schedPreset', s.preset || 'daily');
   setVal('#schedInterval', s.intervalMinutes || 1440);
+  setVal('#schedExamsPerRun', s.examsPerRun || MIN_DAILY_EXAMS);
   setVal('#schedLevelMode', s.levelMode || 'rotate');
   setVal('#schedFormat', s.format || 'mixed');
   setVal('#schedCount', s.questionCount || 10);
@@ -1357,6 +1367,12 @@ function renderSchedulePanel() {
   if (badge) {
     badge.textContent = s.enabled ? 'Đang bật' : 'Tạm tắt';
     badge.className = `badge ${s.enabled ? 'badge-success' : 'badge-neutral'}`;
+  }
+  const lblTodayQuota = $('#lblTodayDailyQuota');
+  if (lblTodayQuota) {
+    const todayCount = countDailyGeneratedExams(state.exams || [], getVietnamDateKey());
+    const minDaily = Math.max(MIN_DAILY_EXAMS, Number(s.minDailyExams) || MIN_DAILY_EXAMS);
+    lblTodayQuota.textContent = `${todayCount} / ${minDaily} đề`;
   }
   const lblLast = $('#lblLastRun');
   const lblNext = $('#lblNextRun');
@@ -3494,6 +3510,12 @@ function setupEventListeners() {
   $('#schedPreset')?.addEventListener('change', (e) => {
     const map = { hourly: 60, daily: 1440, weekly: 10080 };
     if (map[e.target.value]) $('#schedInterval').value = map[e.target.value];
+    if (e.target.value === 'daily') {
+      const perRunEl = $('#schedExamsPerRun');
+      if (perRunEl && (Number(perRunEl.value) || 0) < MIN_DAILY_EXAMS) {
+        perRunEl.value = MIN_DAILY_EXAMS;
+      }
+    }
   });
   $('#schedIncludeOnline')?.addEventListener('change', (e) => {
     $('#schedOnlineSourceWrap')?.classList.toggle('is-hidden', !e.target.checked);
@@ -3504,6 +3526,7 @@ function setupEventListeners() {
   $('#formSchedule')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
+      const examsPerRunVal = Number($('#schedExamsPerRun')?.value) || MIN_DAILY_EXAMS;
       const res = await apiRequest('POST', '/api/schedule', {
         enabled: $('#schedEnabled').checked,
         preset: $('#schedPreset').value,
@@ -3511,6 +3534,8 @@ function setupEventListeners() {
         levelMode: $('#schedLevelMode').value,
         format: $('#schedFormat')?.value || 'mixed',
         questionCount: Number($('#schedCount').value) || 10,
+        examsPerRun: examsPerRunVal,
+        minDailyExams: Math.max(MIN_DAILY_EXAMS, examsPerRunVal),
         includeOnlineFetch: $('#schedIncludeOnline').checked,
         onlineSourceId: $('#schedOnlineSource').value
       });
@@ -3525,7 +3550,7 @@ function setupEventListeners() {
   $('#btnRunScheduleNow')?.addEventListener('click', async () => {
     try {
       const res = await apiRequest('POST', '/api/schedule/run-now', {});
-      for (const ex of res.created || []) state.exams.unshift(ex);
+      state.exams.unshift(...(res.created || []));
       state.libraryPage = 1;
       state.schedule = res.schedule;
       state.scheduleLogs = res.scheduleLogs;

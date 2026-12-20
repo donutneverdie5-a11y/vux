@@ -1,0 +1,21 @@
+WEBVTT
+
+00:00.000 --> 00:09.000
+Chương 1: Tự học một mình hoặc gửi link #share=v1?
+Không cần nhập URL Server — chọn Web Độc lập và vào làm ngay!
+
+00:09.000 --> 00:18.000
+Chương 2: Học sinh lấy URL ở đâu? Mở Link Phòng học ?server=...
+từ Giáo viên để Vux tự động điền URL và kết nối 1 chạm.
+
+00:18.000 --> 00:30.000
+Chương 3: Giáo viên chạy pnpm run online-server lấy link .lhr.life,
+hoặc Deploy lên Render.com để nhận URL cố định chạy 24/7.
+
+00:30.000 --> 00:39.000
+Chương 4: Dùng Wi-Fi phòng máy? Chạy node server.js rồi mở thẳng
+http://<IP-máy-GV>:3456 — không dán http://192.168... vào trang https://.
+
+00:39.000 --> 00:48.000
+Chương 5: Cấu hình Base URL AI (http://localhost:3001/v1 hoặc Gemini),
+tải đề Web / PDF / Word và bấm Giao đề gửi cho cả lớp!

@@ -17,6 +17,11 @@ const MINIAPP_DIR = path.resolve(ROOT_DIR, '../../mini-apps/vat-ly-exam-hub');
 
 const SYNCED_FILES = [
   'index.html',
+  'huong-dan.html',
+  'huong-dan.js',
+  'huong-dan-ket-noi.vtt',
+  'huong-dan-poster.webp',
+  'huong-dan-ket-noi.webm',
   'style.css',
   'app.js',
   'vux-auth.js',

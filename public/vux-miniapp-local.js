@@ -3,7 +3,15 @@
  * Mirrors the Node.js server REST API contracts without hardcoding any passwords or credentials.
  */
 
-import { generateExam, upsertCuratedWebExams } from './physics-engine.js';
+import {
+  MIN_DAILY_EXAMS,
+  clampDailyScheduleConfig,
+  countDailyGeneratedExams,
+  generateDailyExamBatch,
+  generateExam,
+  getVietnamDateKey,
+  upsertCuratedWebExams
+} from './physics-engine.js';
 import { fetchOnlineExam } from './online-fetcher.js';
 import { parseExamText } from './text-parser.js';
 import {
@@ -59,6 +67,9 @@ const DEFAULT_SCHEDULE = {
   levelMode: 'rotate',
   format: 'mixed',
   questionCount: 10,
+  examsPerRun: MIN_DAILY_EXAMS,
+  minDailyExams: MIN_DAILY_EXAMS,
+  lastDailyQuotaDate: null,
   includeOnlineFetch: false,
   onlineSourceId: 'vmlu-vi',
   rotateIndex: 0,
@@ -476,6 +487,9 @@ export function loadMiniAppStore() {
           ? parsed.sessions.filter((s) => s && s.token && s.userId && Date.parse(s.expiresAt) > nowMs)
           : [];
 
+        const mergedSchedule = { ...DEFAULT_SCHEDULE, ...(parsed.schedule || {}) };
+        const clampedSchedule = clampDailyScheduleConfig(mergedSchedule);
+
         const rawSettings = parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {};
         const store = {
           exams,
@@ -483,7 +497,7 @@ export function loadMiniAppStore() {
           sessions,
           practiceAttempts,
           testAttempts,
-          schedule: { ...DEFAULT_SCHEDULE, ...(parsed.schedule || {}) },
+          schedule: { ...mergedSchedule, ...clampedSchedule },
           scheduleLogs: Array.isArray(parsed.scheduleLogs) ? parsed.scheduleLogs : [],
           settings: {
             geminiApiKey: typeof rawSettings.geminiApiKey === 'string' ? rawSettings.geminiApiKey.trim() : '',
@@ -852,61 +866,79 @@ async function ensureLocalAiPermissions(targetUrl) {
   }
 }
 
-export async function runMiniAppPeriodicCycle(manual = false) {
+export async function runMiniAppPeriodicCycle(manual = false, { quotaOnly = false, now = new Date() } = {}) {
   const store = loadMiniAppStore();
   const s = store.schedule;
-  const levels = ['cap2', 'cap3', 'daihoc'];
-  let targetLevel = s.levelMode || 'rotate';
-  if (targetLevel === 'rotate') {
-    const idx = (s.rotateIndex || 0) % levels.length;
-    targetLevel = levels[idx];
-    s.rotateIndex = idx + 1;
+  const rawDate = now instanceof Date ? now : new Date(now);
+  const dNow = Number.isFinite(rawDate.getTime()) ? rawDate : new Date();
+  const dateKey = getVietnamDateKey(dNow);
+
+  const { minDailyExams, examsPerRun, intervalMinutes } = clampDailyScheduleConfig(s);
+  s.minDailyExams = minDailyExams;
+  s.examsPerRun = examsPerRun;
+  s.intervalMinutes = intervalMinutes;
+
+  const existingDailyCount = countDailyGeneratedExams(store.exams, dateKey);
+  const neededForQuota = Math.max(0, minDailyExams - existingDailyCount);
+  if (quotaOnly && neededForQuota <= 0) {
+    return { created: [], schedule: s, scheduleLogs: store.scheduleLogs, todayCount: existingDailyCount, dateKey };
   }
-  const now = new Date();
-  const dateTag = now.toISOString().slice(0, 16).replace('T', ' ');
-  const lvLabel =
-    targetLevel === 'cap2' ? 'Cấp 2' : targetLevel === 'cap3' ? 'Cấp 3' : targetLevel === 'daihoc' ? 'Đại học' : 'Tổng hợp';
 
-  const generated = normalizeExamMetadata(
-    generateExam({
-      title: `Đề định kỳ ${lvLabel} · ${dateTag}`,
-      level: targetLevel,
-      topicId: 'all',
-      format: s.format || 'mixed',
-      count: s.questionCount || 10,
-      source: manual ? 'Tự sinh định kỳ (Chạy tay)' : 'Tự sinh định kỳ (Tự động)'
-    }),
-    { kind: 'practice', status: 'published', createdBy: null, createdByRole: 'system' }
+  const targetCount = quotaOnly ? neededForQuota : Math.max(examsPerRun, neededForQuota);
+  const batch = generateDailyExamBatch({
+    count: targetCount,
+    schedule: s,
+    now: dNow,
+    source: manual ? 'Tự sinh định kỳ (Chạy tay)' : 'Tự sinh định kỳ (Hàng ngày)',
+    existingDailyCount
+  });
+
+  const created = batch.exams.map((raw) =>
+    normalizeExamMetadata(raw, {
+      kind: 'practice',
+      status: 'published',
+      createdBy: null,
+      createdByRole: 'system'
+    })
   );
-  store.exams.unshift(generated);
-  const created = [generated];
+  store.exams.unshift(...created);
 
+  let onlineMessage = '';
   if (s.includeOnlineFetch) {
     try {
+      const onlineLevel =
+        s.levelMode === 'cap2' || s.levelMode === 'cap3' || s.levelMode === 'daihoc' ? s.levelMode : 'all';
       const onl = normalizeExamMetadata(
-        await fetchOnlineExam({
-          sourceId: s.onlineSourceId || 'vmlu-vi',
-          level: targetLevel,
-          count: Math.min(10, s.questionCount || 8)
-        }),
+        {
+          ...(await fetchOnlineExam({
+            sourceId: s.onlineSourceId || 'vmlu-vi',
+            level: onlineLevel,
+            count: Math.min(10, s.questionCount || 8)
+          })),
+          dailyDateKey: dateKey
+        },
         { kind: 'practice', status: 'published', createdBy: null, createdByRole: 'system' }
       );
       store.exams.unshift(onl);
       created.push(onl);
+      onlineMessage = ` + 1 đề mạng (${onl.questions.length} câu)`;
     } catch {
       // ignore offline error
     }
   }
 
-  s.lastRunAt = now.toISOString();
-  s.nextRunAt = new Date(now.getTime() + Math.max(1, s.intervalMinutes || 1440) * 60_000).toISOString();
+  s.rotateIndex = batch.nextRotateIndex;
+  s.lastRunAt = dNow.toISOString();
+  s.lastDailyQuotaDate = dateKey;
+  s.nextRunAt = new Date(dNow.getTime() + intervalMinutes * 60_000).toISOString();
+  const afterCount = countDailyGeneratedExams(store.exams, dateKey);
   store.scheduleLogs.unshift({
-    at: now.toISOString(),
+    at: dNow.toISOString(),
     type: manual ? 'manual' : 'auto',
-    message: `Đã tạo đề ${lvLabel} (${generated.questions.length} câu).`
+    message: `Đã tạo ${batch.exams.length} đề mới ngày ${dateKey} (tiến độ hôm nay: ${afterCount}/${minDailyExams} đề)${onlineMessage}.`
   });
   saveMiniAppStore(store);
-  return { created, schedule: s, scheduleLogs: store.scheduleLogs };
+  return { created, schedule: s, scheduleLogs: store.scheduleLogs, todayCount: afterCount, dateKey };
 }
 
 export async function syncMiniAppBackgroundTask(schedule) {
@@ -1160,8 +1192,17 @@ export async function handleMiniAppLocalRequest(method, pathWithQuery, body = nu
 
   if (pathname === '/api/state' && method === 'GET') {
     const { user } = requireLocalAuth(store, token);
-    if (store.schedule?.enabled && store.schedule.nextRunAt && Date.now() >= Date.parse(store.schedule.nextRunAt)) {
-      await runMiniAppPeriodicCycle(false);
+    if (store.schedule?.enabled) {
+      const now = new Date();
+      const nowMs = now.getTime();
+      const nextMs = store.schedule.nextRunAt ? Date.parse(store.schedule.nextRunAt) : 0;
+      const dueByInterval = !Number.isFinite(nextMs) || nowMs >= nextMs;
+      const { minDailyExams } = clampDailyScheduleConfig(store.schedule);
+      const todayCount = countDailyGeneratedExams(store.exams, getVietnamDateKey(now));
+      const dueByQuota = todayCount < minDailyExams;
+      if (dueByInterval || dueByQuota) {
+        await runMiniAppPeriodicCycle(false, { quotaOnly: !dueByInterval && dueByQuota, now });
+      }
     }
     const fresh = loadMiniAppStore();
     if (user.role === 'teacher') {
@@ -1682,16 +1723,36 @@ export async function handleMiniAppLocalRequest(method, pathWithQuery, body = nu
 
   if (pathname === '/api/schedule' && method === 'POST') {
     requireLocalTeacher(store, token);
-    Object.assign(store.schedule, payload);
-    store.schedule.nextRunAt = new Date(Date.now() + (store.schedule.intervalMinutes || 1440) * 60_000).toISOString();
+    const s = store.schedule;
+    if (typeof payload.enabled === 'boolean') s.enabled = payload.enabled;
+    if (payload.preset) s.preset = payload.preset;
+    if (Number.isFinite(Number(payload.intervalMinutes))) {
+      s.intervalMinutes = Math.max(1, Math.min(43200, Number(payload.intervalMinutes)));
+    }
+    if (payload.levelMode) s.levelMode = payload.levelMode;
+    if (payload.format) s.format = payload.format;
+    if (Number.isFinite(Number(payload.questionCount))) {
+      s.questionCount = Math.max(3, Math.min(40, Number(payload.questionCount)));
+    }
+    if (payload.examsPerRun !== undefined && Number.isFinite(Number(payload.examsPerRun))) {
+      s.examsPerRun = Number(payload.examsPerRun);
+    }
+    if (payload.minDailyExams !== undefined && Number.isFinite(Number(payload.minDailyExams))) {
+      s.minDailyExams = Number(payload.minDailyExams);
+    }
+    if (typeof payload.includeOnlineFetch === 'boolean') s.includeOnlineFetch = payload.includeOnlineFetch;
+    if (payload.onlineSourceId) s.onlineSourceId = payload.onlineSourceId;
+
+    Object.assign(s, clampDailyScheduleConfig(s));
+    s.nextRunAt = new Date(Date.now() + s.intervalMinutes * 60_000).toISOString();
     store.scheduleLogs.unshift({
       at: new Date().toISOString(),
       type: 'config',
-      message: `Cập nhật lịch định kỳ: mỗi ${store.schedule.intervalMinutes} phút.`
+      message: `Cập nhật lịch định kỳ: mỗi ${s.intervalMinutes} phút · ${s.examsPerRun} đề/đợt · tối thiểu ${s.minDailyExams} đề/ngày (${s.enabled ? 'Đang bật' : 'Tạm tắt'}).`
     });
     saveMiniAppStore(store);
-    await syncMiniAppBackgroundTask(store.schedule);
-    return { schedule: store.schedule, scheduleLogs: store.scheduleLogs };
+    await syncMiniAppBackgroundTask(s);
+    return { schedule: s, scheduleLogs: store.scheduleLogs };
   }
 
   if (pathname === '/api/schedule/run-now' && method === 'POST') {

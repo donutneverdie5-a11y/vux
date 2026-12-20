@@ -29,7 +29,7 @@ import {
   verifyPassword
 } from './lib/auth.js';
 import { PeriodicScheduler, runScheduledCycle } from './lib/scheduler.js';
-import { generateExam } from './public/physics-engine.js';
+import { clampDailyScheduleConfig, generateExam } from './public/physics-engine.js';
 import { fetchOnlineExam } from './public/online-fetcher.js';
 import { parseExamText } from './public/text-parser.js';
 import { gradeExam, gradeQuestion, parseNumericInput } from './public/exam-grader.js';
@@ -63,8 +63,13 @@ const MIME_TYPES = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.webp': 'image/webp',
-  '.ico': 'image/x-icon'
+  '.ico': 'image/x-icon',
+  '.webm': 'video/webm',
+  '.mp4': 'video/mp4',
+  '.vtt': 'text/vtt; charset=utf-8'
 };
+
+const MEDIA_BINARY_EXTS = new Set(['.webm', '.mp4', '.webp', '.png']);
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -158,7 +163,41 @@ async function readJsonBody(req, maxBytes = 1_048_576) {
   });
 }
 
-function serveStaticFile(reqPath, res) {
+function parseByteRange(rangeHeader, totalSize) {
+  if (!rangeHeader || typeof rangeHeader !== 'string') return null;
+  const trimmed = rangeHeader.trim();
+  if (!/^bytes=/i.test(trimmed)) return null;
+  const match = trimmed.match(/^bytes=(\d*)-(\d*)$/i);
+  if (!match) return { valid: false };
+
+  const [, startStr, endStr] = match;
+  if (totalSize <= 0 || (!startStr && !endStr)) return { valid: false };
+
+  let start;
+  let end;
+  if (!startStr) {
+    const suffixLen = Number(endStr);
+    if (!Number.isSafeInteger(suffixLen) || suffixLen <= 0) return { valid: false };
+    start = Math.max(0, totalSize - suffixLen);
+    end = totalSize - 1;
+  } else {
+    start = Number(startStr);
+    end = endStr ? Math.min(Number(endStr), totalSize - 1) : totalSize - 1;
+  }
+
+  if (
+    !Number.isSafeInteger(start) ||
+    !Number.isSafeInteger(end) ||
+    start < 0 ||
+    start >= totalSize ||
+    start > end
+  ) {
+    return { valid: false };
+  }
+  return { valid: true, start, end };
+}
+
+function serveStaticFile(reqPath, res, req) {
   const cleanRel = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
   const resolved = path.resolve(PUBLIC_DIR, cleanRel);
   if (!resolved.startsWith(PUBLIC_DIR + path.sep) && resolved !== path.join(PUBLIC_DIR, 'index.html')) {
@@ -166,15 +205,59 @@ function serveStaticFile(reqPath, res) {
     res.end('Forbidden');
     return;
   }
-  if (!fs.existsSync(resolved) || fs.statSync(resolved).isDirectory()) {
-    const fallback = path.join(PUBLIC_DIR, 'index.html');
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    fs.createReadStream(fallback).pipe(res);
+
+  let targetFile = resolved;
+  if (!fs.existsSync(targetFile) || fs.statSync(targetFile).isDirectory()) {
+    targetFile = path.join(PUBLIC_DIR, 'index.html');
+  }
+
+  const stat = fs.statSync(targetFile);
+  const totalSize = stat.size;
+  const ext = path.extname(targetFile).toLowerCase();
+  const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+  const isHead = req?.method === 'HEAD';
+  const isMediaBinary = MEDIA_BINARY_EXTS.has(ext);
+  const range = parseByteRange(req?.headers?.range, totalSize);
+
+  if (range) {
+    if (!range.valid) {
+      res.writeHead(416, {
+        'Content-Range': `bytes */${totalSize}`,
+        'Accept-Ranges': 'bytes'
+      });
+      res.end();
+      return;
+    }
+
+    const chunkSize = range.end - range.start + 1;
+    res.writeHead(206, {
+      'Content-Type': contentType,
+      'Content-Range': `bytes ${range.start}-${range.end}/${totalSize}`,
+      'Accept-Ranges': 'bytes',
+      'Content-Length': chunkSize
+    });
+    if (isHead) {
+      res.end();
+      return;
+    }
+    fs.createReadStream(targetFile, { start: range.start, end: range.end }).pipe(res);
     return;
   }
-  const ext = path.extname(resolved).toLowerCase();
-  res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
-  fs.createReadStream(resolved).pipe(res);
+
+  const headers = {
+    'Content-Type': contentType,
+    'Accept-Ranges': 'bytes',
+    'Content-Length': totalSize
+  };
+  if (isMediaBinary) {
+    headers['X-Content-Type-Options'] = 'nosniff';
+  }
+  res.writeHead(200, headers);
+  if (isHead) {
+    res.end();
+    return;
+  }
+  fs.createReadStream(targetFile).pipe(res);
 }
 
 function authenticateRequest(req, store) {
@@ -1349,11 +1432,21 @@ export function createAppServer({
         if (Number.isFinite(Number(body.questionCount))) {
           s.questionCount = Math.max(3, Math.min(40, Number(body.questionCount)));
         }
+        if (body.examsPerRun !== undefined && Number.isFinite(Number(body.examsPerRun))) {
+          s.examsPerRun = Number(body.examsPerRun);
+        }
+        if (body.minDailyExams !== undefined && Number.isFinite(Number(body.minDailyExams))) {
+          s.minDailyExams = Number(body.minDailyExams);
+        }
         if (typeof body.includeOnlineFetch === 'boolean') s.includeOnlineFetch = body.includeOnlineFetch;
         if (body.onlineSourceId) s.onlineSourceId = body.onlineSourceId;
 
+        Object.assign(s, clampDailyScheduleConfig(s));
         s.nextRunAt = new Date(Date.now() + s.intervalMinutes * 60_000).toISOString();
-        store.addLog('config', `Cập nhật lịch định kỳ: mỗi ${s.intervalMinutes} phút (${s.enabled ? 'Đang bật' : 'Tạm tắt'}).`);
+        store.addLog(
+          'config',
+          `Cập nhật lịch định kỳ: mỗi ${s.intervalMinutes} phút · ${s.examsPerRun} đề/đợt · tối thiểu ${s.minDailyExams} đề/ngày (${s.enabled ? 'Đang bật' : 'Tạm tắt'}).`
+        );
         return sendJson(res, 200, { schedule: s, scheduleLogs: store.data.scheduleLogs });
       }
 
@@ -1690,7 +1783,7 @@ export function createAppServer({
       }
 
       if (method === 'GET' || method === 'HEAD') {
-        return serveStaticFile(pathname, res);
+        return serveStaticFile(pathname, res, req);
       }
       res.writeHead(405);
       res.end('Method Not Allowed');

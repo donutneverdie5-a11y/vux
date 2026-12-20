@@ -131,6 +131,10 @@
                     </label>
                     <button type="submit" id="btnConnectMiniAppServer" class="btn btn-primary btn-sm">Kết nối Server</button>
                   </form>
+                  <div class="help-inline-row mt-xs">
+                    <span class="muted">Chưa biết lấy URL ở đâu?</span>
+                    <a href="./huong-dan.html" target="_blank" rel="noopener noreferrer" class="help-inline-link">🎬 Xem hướng dẫn &amp; Video (48s)</a>
+                  </div>
                 </div>
               </div>
 
@@ -574,7 +578,7 @@
                 <h3>Tự tạo đề định kỳ</h3>
                 <span class="badge" id="scheduleStatusBadge">Đang bật</span>
               </div>
-              <p class="muted">Tự động bổ sung đề ôn tập mới vào kho theo chu kỳ.</p>
+              <p class="muted">Tự động bổ sung tối thiểu 5 đề ôn tập mới mỗi ngày vào kho theo chu kỳ.</p>
 
               <form id="formSchedule" class="form-stack">
                 <label class="switch-row">
@@ -595,6 +599,10 @@
                   <label class="field">
                     <span>Chu kỳ (phút)</span>
                     <input id="schedInterval" type="number" class="input-text" min="1" max="43200" value="1440" />
+                  </label>
+                  <label class="field">
+                    <span>Số đề / đợt (≥ 5/ngày)</span>
+                    <input id="schedExamsPerRun" type="number" class="input-text" min="1" max="20" value="5" />
                   </label>
                 </div>
 
@@ -649,6 +657,7 @@
                 <summary>Nhật ký chạy định kỳ</summary>
                 <div class="accordion-body">
                   <div class="schedule-meta-box" id="scheduleMetaBox">
+                    <div>Hôm nay: <strong id="lblTodayDailyQuota">—</strong></div>
                     <div>Gần nhất: <strong id="lblLastRun">—</strong></div>
                     <div>Kế tiếp: <strong id="lblNextRun">—</strong></div>
                   </div>
@@ -676,7 +685,10 @@
             <div>
               <strong>⚠️ Đang ở chế độ Độc lập (không có Server Vux):</strong> Trình duyệt chặn tải trang web khác (CORS) và bộ đọc PDF/Word chạy trên máy chủ. Hãy kết nối <strong>Server Vux</strong> (Cách A / <code>?server=</code>) để tìm đề đa nguồn, dán link web hoặc tải file PDF/Word; chế độ offline vẫn hỗ trợ dán chữ và file <code>.txt/.md/.json</code>.
             </div>
-            <button type="button" id="btnSwitchToServerFromOnline" class="btn btn-tonal btn-sm mt-xs">🖥️ Kết nối Server Vux</button>
+            <div class="help-inline-row mt-xs">
+              <button type="button" id="btnSwitchToServerFromOnline" class="btn btn-tonal btn-sm">🖥️ Kết nối Server Vux</button>
+              <a href="./huong-dan.html#giao-vien" target="_blank" rel="noopener noreferrer" class="help-inline-link">📖 Hướng dẫn lấy URL</a>
+            </div>
           </div>
 
           <div class="two-col mt-md">
@@ -801,6 +813,7 @@
                 <label class="field mt-sm" id="aiBaseUrlWrap">
                   <span>Base URL (FreeLLMAPI / OpenAI-compatible)</span>
                   <input id="aiBaseUrlInput" type="url" class="input-text" placeholder="http://localhost:3001/v1" value="http://localhost:3001/v1" />
+                  <a href="./huong-dan.html#ai-nguon-de" target="_blank" rel="noopener noreferrer" class="help-inline-link mt-xs">📖 Lấy Base URL AI / Gemini Key ở đâu?</a>
                 </label>
 
                 <label class="field mt-sm">
@@ -1380,6 +1393,10 @@
             <span>URL Server Vux (nếu kết nối tới máy chủ lớp học)</span>
             <input id="modalMiniAppServerUrl" type="url" class="input-text" placeholder="http://192.168.1.10:3456" />
           </label>
+          <div class="help-inline-row">
+            <span class="muted">Lấy link <code>.lhr.life</code>, Render hay LAN ở đâu?</span>
+            <a href="./huong-dan.html" target="_blank" rel="noopener noreferrer" class="help-inline-link">🎬 Video hướng dẫn (48s)</a>
+          </div>
           <div class="modal-actions">
             <button type="submit" class="btn btn-primary">Kết nối Server Vux</button>
           </div>
@@ -1532,6 +1549,9 @@
         <div class="moet-spec-box mt-md">
           <strong>☁️ Mẹo mở Server Online 24/7 miễn phí:</strong>
           <span class="muted">Repo đã có sẵn <code>Dockerfile</code> &amp; <code>render.yaml</code> để triển khai miễn phí lên Render/Cloud Run, rồi dán URL server vào nút <strong>⚡ Web Độc lập / 🖥️ Server Vux</strong> trên thanh tiêu đề.</span>
+          <div class="help-inline-row mt-xs">
+            <a href="./huong-dan.html#giao-vien" target="_blank" rel="noopener noreferrer" class="help-inline-link">📖 Xem hướng dẫn lấy URL &amp; Video (48s)</a>
+          </div>
         </div>
       </div>
     </div>
@@ -1585,6 +1605,9 @@
           <strong>2 chế độ hoạt động:</strong><br />
           • <strong>Web Độc lập / Offline:</strong> chạy ngay trên trình duyệt, dữ liệu lưu cục bộ trên thiết bị.<br />
           • <strong>Server Vux:</strong> kết nối về server Node.js dùng chung cho cả lớp học.
+          <div class="help-inline-row mt-xs">
+            <a href="./huong-dan.html" target="_blank" rel="noopener noreferrer" class="help-inline-link">🎬 Mở trang Hướng dẫn kết nối &amp; Video (48s)</a>
+          </div>
         </div>
       </div>
     </div>

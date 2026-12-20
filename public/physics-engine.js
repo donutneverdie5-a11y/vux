@@ -2746,3 +2746,154 @@ export function upsertCuratedWebExams(existingExams = [], normalizeExamFn = (e) 
   }
   return { exams: [...added, ...(existingExams || [])], addedCount: added.length };
 }
+
+export const MIN_DAILY_EXAMS = 5;
+
+const VIETNAM_OFFSET_MS = 7 * 3600_000;
+const DAILY_CAP3_GRADE12_TOPICS = ['cap3-nhiet12', 'cap3-khi12', 'cap3-dienxc', 'cap3-hatnhan', 'cap3-chuyende'];
+const DAILY_CAP3_GRADE10_11_TOPICS = ['cap3-donghoc', 'cap3-daodong', 'cap3-song', 'cap3-dientu11'];
+const DAILY_CAP2_TOPICS = ['cap2-co', 'cap2-nhiet', 'cap2-dien', 'cap2-quang', 'cap2-chuyen10'];
+const DAILY_DAIHOC_TOPICS = ['dh-co', 'dh-nhiet', 'dh-dientu', 'dh-quang', 'dh-luongtu', 'dh-tuongdoi'];
+
+/**
+ * Converts a Date/ISO/timestamp into Vietnam calendar date key YYYY-MM-DD (UTC+7).
+ */
+export function getVietnamDateKey(input = new Date()) {
+  let ms;
+  if (input instanceof Date) {
+    ms = input.getTime();
+  } else if (typeof input === 'number') {
+    ms = input;
+  } else if (typeof input === 'string' && input.trim()) {
+    ms = Date.parse(input);
+  } else {
+    ms = Date.now();
+  }
+  if (!Number.isFinite(ms)) ms = Date.now();
+  return new Date(ms + VIETNAM_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * Checks whether an exam counts toward the daily auto-generated quota for a given Vietnam date key.
+ */
+export function isDailyGeneratedExamForDate(exam, dateKey = getVietnamDateKey()) {
+  if (!exam || typeof exam !== 'object') return false;
+  const tag = typeof exam.scheduleTag === 'string' ? exam.scheduleTag : '';
+  if (/^(seed-|web-)/.test(tag)) return false;
+  if (exam.dailyDateKey === dateKey) return true;
+  if (tag && (tag.startsWith(`daily_${dateKey}_`) || tag.startsWith(`periodic_${dateKey}`))) {
+    return true;
+  }
+  if (
+    exam.createdByRole === 'system' &&
+    typeof exam.source === 'string' &&
+    /^Tự sinh định kỳ/i.test(exam.source) &&
+    exam.createdAt &&
+    getVietnamDateKey(exam.createdAt) === dateKey
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Counts how many daily auto-generated exams exist for the given Vietnam date key.
+ */
+export function countDailyGeneratedExams(exams = [], dateKey = getVietnamDateKey()) {
+  if (!Array.isArray(exams)) return 0;
+  let total = 0;
+  for (const exam of exams) {
+    if (isDailyGeneratedExamForDate(exam, dateKey)) total += 1;
+  }
+  return total;
+}
+
+/**
+ * Normalizes daily schedule settings while enforcing at least MIN_DAILY_EXAMS (5) per day.
+ */
+export function clampDailyScheduleConfig(raw = {}) {
+  const cfg = raw && typeof raw === 'object' ? raw : {};
+  const minDailyExams = Math.max(
+    MIN_DAILY_EXAMS,
+    Math.min(20, Math.floor(Number(cfg.minDailyExams) || MIN_DAILY_EXAMS))
+  );
+  const intervalMinutes = Math.max(1, Math.min(43200, Math.floor(Number(cfg.intervalMinutes) || 1440)));
+  const rawPerRun = Math.max(1, Math.min(20, Math.floor(Number(cfg.examsPerRun) || minDailyExams)));
+  const preset = cfg.preset || 'daily';
+  const examsPerRun = preset === 'daily' || intervalMinutes >= 1440 ? Math.max(minDailyExams, rawPerRun) : rawPerRun;
+  return { minDailyExams, examsPerRun, intervalMinutes };
+}
+
+/**
+ * Generates a diverse batch of physics exams for daily auto-generation.
+ */
+export function generateDailyExamBatch({
+  count = MIN_DAILY_EXAMS,
+  schedule = {},
+  now = new Date(),
+  source = 'Tự sinh định kỳ (Hàng ngày)',
+  existingDailyCount = 0
+} = {}) {
+  const rawDate = now instanceof Date ? now : new Date(now);
+  const dNow = Number.isFinite(rawDate.getTime()) ? rawDate : new Date();
+  const dateKey = getVietnamDateKey(dNow);
+  const batchSize = Math.max(1, Math.min(20, Math.floor(Number(count) || MIN_DAILY_EXAMS)));
+  const baseRotate = Math.max(0, Math.floor(Number(schedule?.rotateIndex) || 0));
+  const daySeed = Math.max(0, Math.floor(Date.parse(`${dateKey}T00:00:00Z`) / 86_400_000));
+  const slotFormat = schedule?.format || 'mixed';
+  const slotCount =
+    slotFormat === 'thpt2025' ? Number(schedule?.questionCount) || 28 : Number(schedule?.questionCount) || 10;
+  const levelMode = schedule?.levelMode || 'rotate';
+  const existingBase = Math.max(0, Math.floor(Number(existingDailyCount) || 0));
+
+  const exams = [];
+  for (let i = 0; i < batchSize; i++) {
+    const seq = existingBase + i + 1;
+    let slotLevel = 'cap3';
+    let slotTopicId = 'all';
+
+    if (levelMode === 'cap2' || levelMode === 'cap3' || levelMode === 'daihoc') {
+      slotLevel = levelMode;
+      const pool = ['all', ...getTopicsByLevel(slotLevel).map((t) => t.id)];
+      slotTopicId = pool[(daySeed + baseRotate + i) % pool.length];
+    } else {
+      const slotMod = (existingBase + i) % 5;
+      if (slotMod === 0) {
+        slotLevel = 'cap3';
+        slotTopicId = 'all';
+      } else if (slotMod === 1) {
+        slotLevel = 'cap3';
+        slotTopicId = DAILY_CAP3_GRADE12_TOPICS[(daySeed + baseRotate + i) % DAILY_CAP3_GRADE12_TOPICS.length];
+      } else if (slotMod === 2) {
+        slotLevel = 'cap3';
+        slotTopicId = DAILY_CAP3_GRADE10_11_TOPICS[(daySeed + baseRotate + i) % DAILY_CAP3_GRADE10_11_TOPICS.length];
+      } else if (slotMod === 3) {
+        slotLevel = 'cap2';
+        slotTopicId = DAILY_CAP2_TOPICS[(daySeed + baseRotate + i) % DAILY_CAP2_TOPICS.length];
+      } else {
+        slotLevel = 'daihoc';
+        slotTopicId = DAILY_DAIHOC_TOPICS[(daySeed + baseRotate + i) % DAILY_DAIHOC_TOPICS.length];
+      }
+    }
+
+    const levelLabel = LEVELS.find((l) => l.id === slotLevel)?.shortName || slotLevel;
+    const topicLabel = slotTopicId === 'all' ? 'Tổng hợp chuyên đề' : TOPIC_MAP[slotTopicId]?.name || slotTopicId;
+    const title = `Đề ngày ${dateKey} #${seq} · ${levelLabel} — ${topicLabel}`;
+
+    const exam = generateExam({
+      title,
+      level: slotLevel,
+      topicId: slotTopicId,
+      format: slotFormat,
+      count: slotCount,
+      durationMinutes: slotFormat === 'thpt2025' && slotCount === 28 ? 50 : undefined,
+      source,
+      scheduleTag: `daily_${dateKey}_${seq}_${uid('d')}`
+    });
+    exam.dailyDateKey = dateKey;
+    exam.createdAt = new Date(dNow.getTime() + i).toISOString();
+    exams.push(exam);
+  }
+
+  return { exams, dateKey, nextRotateIndex: baseRotate + batchSize };
+}

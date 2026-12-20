@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "online-server": "node scripts/start-online-server.mjs",
+    "daily-exams": "node scripts/generate-daily-exams.mjs",
     "sync-miniapp": "node scripts/sync-miniapp.mjs",
     "deploy-web": "node scripts/deploy-gh-pages.mjs",
     "test": "node --test tests/*.test.js"

@@ -13,6 +13,11 @@ const MINIAPP_DIR = path.resolve(process.env.HOME || '/data/user/0/ai.antigem/fi
 
 const FILES_TO_SYNC = [
   'index.html',
+  'huong-dan.html',
+  'huong-dan.js',
+  'huong-dan-ket-noi.vtt',
+  'huong-dan-poster.webp',
+  'huong-dan-ket-noi.webm',
   'style.css',
   'app.js',
   'vux-auth.js',

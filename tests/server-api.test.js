@@ -821,12 +821,14 @@ test('Store migration from legacy store.json & retention isolation (practiceAtte
     const autoCount = store.data.exams.filter((e) => e.createdByRole !== 'teacher' && e.kind !== 'test').length;
     assert.equal(autoCount, 80);
 
-    // Also test scheduler cycle creates normalized practice exam
+    // Also test scheduler cycle creates normalized practice exams (>= 5/day)
     const schResult = await runScheduledCycle(store, { manual: true });
-    assert.equal(schResult.created.length, 1);
-    assert.equal(schResult.created[0].kind, 'practice');
-    assert.equal(schResult.created[0].status, 'published');
-    assert.equal(schResult.created[0].createdByRole, 'system');
+    assert.equal(schResult.created.length, 5);
+    for (const ex of schResult.created) {
+      assert.equal(ex.kind, 'practice');
+      assert.equal(ex.status, 'published');
+      assert.equal(ex.createdByRole, 'system');
+    }
 
     // Also test expired session cleanup
     store.data.sessions.push({
