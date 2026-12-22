@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <title>Hướng dẫn kết nối &amp; lấy URL · Vux</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <link rel="apple-touch-icon" href="./icon.png" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell guide-shell">
+    <header class="topbar no-print">
+      <div class="topbar-brand">
+        <a href="./index.html" class="brand-logo" aria-label="Về trang chủ Vux">
+          <img src="./icon.png" alt="" class="brand-logo-img" />
+        </a>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1 class="brand-title">Vux</h1>
+            <span class="brand-pill">Hướng dẫn</span>
+          </div>
+          <p class="brand-sub">Kết nối, lấy URL Server &amp; Video 48 giây</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a href="./index.html" class="btn btn-tonal btn-sm">← Về Vux</a>
+        <button type="button" id="btnGuideThemeToggle" class="btn btn-icon" title="Đổi giao diện Sáng / Tối" aria-label="Đổi giao diện Sáng Tối">🌓</button>
+      </div>
+    </header>
+
+    <main class="main-content guide-main">
+      <!-- Hero -->
+      <section class="guide-hero card">
+        <div class="guide-hero-layout">
+          <div class="guide-hero-copy">
+            <span class="badge badge-primary">HD 1280×720 · Phụ đề Tiếng Việt · 48 giây</span>
+            <h2 class="guide-hero-title">Hướng dẫn kết nối &amp; lấy URL Server Vux</h2>
+            <p class="muted guide-hero-desc">
+              Xem nhanh video 48 giây hoặc tra cứu từng bước để biết <strong>khi nào không cần URL</strong>,
+              <strong>Học sinh lấy link phòng học ở đâu</strong>, <strong>3 cách Giáo viên tạo URL Server</strong>
+              và cách xử lý lỗi Mixed Content thường gặp.
+            </p>
+            <div class="guide-jump-nav" aria-label="Điều hướng nhanh trong trang hướng dẫn">
+              <a href="#video-huong-dan" class="chip is-selected">🎬 Video 48 giây</a>
+              <a href="#khong-can-url" class="chip">⚡ Không cần URL</a>
+              <a href="#hoc-sinh" class="chip">🎓 Học sinh</a>
+              <a href="#giao-vien" class="chip">👨‍🏫 Giáo viên (3 cách)</a>
+              <a href="#ai-nguon-de" class="chip">✨ AI &amp; Nguồn đề</a>
+              <a href="#xu-ly-loi" class="chip">🛠️ Sửa lỗi nhanh</a>
+            </div>
+          </div>
+          <div class="vux-hero-atom-wrap" aria-hidden="true">
+            <div class="vux-atom-3d">
+              <span class="vux-atom-ring ring-1"></span>
+              <span class="vux-atom-ring ring-2"></span>
+              <span class="vux-atom-ring ring-3"></span>
+              <span class="vux-atom-core"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Video Player -->
+      <section id="video-huong-dan" class="card guide-section">
+        <div class="card-head">
+          <div>
+            <h3>🎬 Video hướng dẫn kết nối cụ thể (48 giây)</h3>
+            <p class="muted">Bấm vào từng chương bên dưới để tua thẳng tới phần bạn cần xem. Có sẵn phụ đề tiếng Việt.</p>
+          </div>
+          <a href="./huong-dan-ket-noi.webm" download="vux-huong-dan-ket-noi.webm" class="btn btn-outline btn-sm">⬇️ Tải video WebM</a>
+        </div>
+
+        <div class="guide-video-frame">
+          <video
+            id="guideVideo"
+            class="guide-video"
+            controls
+            preload="metadata"
+            playsinline
+            poster="./huong-dan-poster.webp"
+          >
+            <source src="./huong-dan-ket-noi.webm" type="video/webm" />
+            <track kind="captions" src="./huong-dan-ket-noi.vtt" srclang="vi" label="Tiếng Việt" default />
+            Trình duyệt của bạn chưa hỗ trợ phát video WebM.
+            <a href="./huong-dan-ket-noi.webm">Bấm vào đây để tải video hướng dẫn.</a>
+          </video>
+        </div>
+
+        <div class="guide-chapters" id="guideChapters" role="group" aria-label="Các chương video hướng dẫn">
+          <button type="button" class="guide-chapter-btn is-active" data-seek="0" data-end="9">
+            <span class="guide-chapter-time">00:00</span>
+            <span class="guide-chapter-title">Chương 1 · Không cần URL</span>
+          </button>
+          <button type="button" class="guide-chapter-btn" data-seek="9" data-end="18">
+            <span class="guide-chapter-time">00:09</span>
+            <span class="guide-chapter-title">Chương 2 · Học sinh lấy link ?server=</span>
+          </button>
+          <button type="button" class="guide-chapter-btn" data-seek="18" data-end="30">
+            <span class="guide-chapter-time">00:18</span>
+            <span class="guide-chapter-title">Chương 3 · GV lấy URL Online &amp; Cloud</span>
+          </button>
+          <button type="button" class="guide-chapter-btn" data-seek="30" data-end="39">
+            <span class="guide-chapter-time">00:30</span>
+            <span class="guide-chapter-title">Chương 4 · Mạng LAN &amp; Mixed Content</span>
+          </button>
+          <button type="button" class="guide-chapter-btn" data-seek="39" data-end="48">
+            <span class="guide-chapter-time">00:39</span>
+            <span class="guide-chapter-title">Chương 5 · AI, Tải đề &amp; Giao bài</span>
+          </button>
+        </div>
+        <p id="guideVideoStatus" class="guide-video-caption muted" aria-live="polite">
+          Đang ở Chương 1 (00:00 – 00:09): Tự học một mình hoặc gửi link #share=v1 không cần nhập URL Server.
+        </p>
+      </section>
+
+      <!-- Section 1: No URL needed -->
+      <section id="khong-can-url" class="card guide-section">
+        <div class="card-head">
+          <h3>1. Khi nào KHÔNG CẦN nhập URL?</h3>
+          <span class="badge badge-success">Dùng ngay</span>
+        </div>
+        <div class="guide-two-col">
+          <div class="guide-info-box">
+            <strong>⚡ Tự học / ôn tập cá nhân trên 1 máy</strong>
+            <ul>
+              <li>Chọn chế độ <strong>⚡ Web Độc lập (Lưu cục bộ)</strong>.</li>
+              <li>Hoặc bấm thẳng <strong>🎓 Tôi là Học sinh</strong> → nhập Họ tên &amp; Lớp → <strong>Vào làm bài ngay</strong>.</li>
+            </ul>
+          </div>
+          <div class="guide-info-box">
+            <strong>🔗 Giáo viên giao bài không cần máy chủ (Cách B)</strong>
+            <ul>
+              <li>Giáo viên bấm <strong>🔗 Giao đề</strong> để tạo link <code>#share=v1...</code> rồi gửi qua Zalo / Messenger.</li>
+              <li>Học sinh làm xong gửi lại mã phiếu điểm <code>VUX-KQ1...</code> để giáo viên dán vào mục <strong>📥 Nhập phiếu điểm HS</strong>.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: Student -->
+      <section id="hoc-sinh" class="card guide-section">
+        <div class="card-head">
+          <h3>2. Học sinh lấy <code>URL Server Vux</code> ở đâu?</h3>
+          <span class="badge badge-primary">Dành cho HS</span>
+        </div>
+        <p class="muted">Học sinh lấy URL trực tiếp từ <strong>Giáo viên bộ môn</strong> theo 1 trong 2 cách:</p>
+        <div class="guide-step-list">
+          <div class="guide-step">
+            <span class="guide-step-num">1</span>
+            <div>
+              <strong>Cách nhanh nhất (Khuyên dùng):</strong> Mở thẳng <strong>Link Phòng học Online</strong> giáo viên gửi (dạng
+              <code>https://donutneverdie5-a11y.github.io/vux/?server=https://...</code>). Trang web sẽ <strong>tự động điền URL và kết nối</strong>.
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="guide-step-num">2</span>
+            <div>
+              <strong>Nhập thủ công:</strong> Dán địa chỉ do giáo viên gửi vào ô <em>URL Server Vux</em>:
+              <ul class="guide-compact-list">
+                <li>Link Online tạm thời: <code>https://xxxx.lhr.life</code></li>
+                <li>Link Cloud cố định 24/7: <code>https://ten-lop.onrender.com</code></li>
+                <li>Link mạng LAN phòng máy: <code>http://192.168.1.x:3456</code> <em>(gõ trực tiếp lên thanh địa chỉ trình duyệt khi dùng chung Wi-Fi, không dán vào trang HTTPS)</em>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 3: Teacher -->
+      <section id="giao-vien" class="card guide-section">
+        <div class="card-head">
+          <h3>3. Giáo viên lấy <code>URL Server Vux</code> ở đâu? (3 cách)</h3>
+          <span class="badge badge-primary">Dành cho GV</span>
+        </div>
+        <p class="muted">Dùng khi cần đồng bộ điểm cả lớp theo thời gian thực, tự động tạo đề mỗi ngày, hoặc tải đề từ Web / PDF / Word.</p>
+
+        <div class="guide-methods-grid">
+          <article class="guide-method-card">
+            <div class="guide-method-head">
+              <span class="badge badge-success">Nhanh nhất</span>
+              <h4>Cách 1 · Chạy Online miễn phí trên máy / Termux</h4>
+            </div>
+            <p class="muted">Mở terminal tại thư mục dự án rồi chạy:</p>
+            <div class="guide-code-row">
+              <code>pnpm install &amp;&amp; pnpm run online-server</code>
+              <button type="button" class="btn btn-tonal btn-sm" data-copy="pnpm install && pnpm run online-server">Chép</button>
+            </div>
+            <p class="muted mt-sm">
+              Chờ dòng <code>DISCOVERY_UPDATED https://xxxx.lhr.life</code> (được lưu sẵn trong <code>public/server-discovery.json</code>),
+              rồi dùng URL đó hoặc bấm <strong>🔗 Giao đề → 📋 Sao chép Link Server</strong>.
+            </p>
+          </article>
+
+          <article class="guide-method-card">
+            <div class="guide-method-head">
+              <span class="badge badge-primary">Ổn định 24/7</span>
+              <h4>Cách 2 · Treo Cloud cố định trên Render.com</h4>
+            </div>
+            <ol class="guide-compact-list">
+              <li>Repo đã có sẵn <code>Dockerfile</code> và <code>render.yaml</code>.</li>
+              <li>Tạo <strong>Blueprint</strong> hoặc <strong>Web Service</strong> trên Render.com từ repo GitHub rồi bấm <strong>Deploy</strong>.</li>
+              <li>Nhận URL cố định <code>https://ten-app.onrender.com</code> rồi dán vào nút <strong>⚡ Web Độc lập / 🖥️ Server Vux</strong> trên thanh tiêu đề.</li>
+            </ol>
+          </article>
+
+          <article class="guide-method-card">
+            <div class="guide-method-head">
+              <span class="badge badge-neutral">Phòng máy / Wi-Fi</span>
+              <h4>Cách 3 · Mạng Wi-Fi / LAN nội bộ</h4>
+            </div>
+            <p class="muted">Chạy server nội bộ cổng mặc định <code>3456</code>:</p>
+            <div class="guide-code-row">
+              <code>node server.js</code>
+              <button type="button" class="btn btn-tonal btn-sm" data-copy="node server.js">Chép</button>
+            </div>
+            <p class="muted mt-sm">Xem IP máy giáo viên bằng <code>ipconfig</code> (Windows) hoặc <code>ip a</code> (Linux / Mac / Termux), ví dụ:</p>
+            <div class="guide-code-row">
+              <code>http://192.168.1.10:3456</code>
+              <button type="button" class="btn btn-tonal btn-sm" data-copy="http://192.168.1.10:3456">Chép</button>
+            </div>
+          </article>
+        </div>
+
+        <div class="preview-alert is-warn mt-md">
+          <strong>⚠️ Lưu ý quan trọng về lỗi Mixed Content:</strong> Khi dùng mạng Wi-Fi/LAN, các máy học sinh cần
+          <strong>gõ trực tiếp</strong> <code>http://192.168.1.x:3456</code> lên thanh địa chỉ trình duyệt (hoặc mở trong AntiGem Mini App).
+          <strong>KHÔNG</strong> dán URL <code>http://192.168...</code> vào trang <code>https://donutneverdie5-a11y.github.io/vux/</code> vì trình duyệt sẽ chặn gọi HTTP từ HTTPS.
+        </div>
+      </section>
+
+      <!-- Section 4: AI & Exam Sources -->
+      <section id="ai-nguon-de" class="card guide-section">
+        <div class="card-head">
+          <h3>4. URL ở mục AI &amp; Tải đề đa nguồn lấy ở đâu?</h3>
+          <span class="badge badge-neutral">Tùy chọn nâng cao</span>
+        </div>
+        <div class="guide-two-col">
+          <div class="guide-info-box">
+            <strong>✨ Base URL AI (FreeLLMAPI / Gemini)</strong>
+            <p class="muted">Mặc định khi chạy FreeLLMAPI trên máy (model <code>auto</code>):</p>
+            <div class="guide-code-row">
+              <code>http://localhost:3001/v1</code>
+              <button type="button" class="btn btn-tonal btn-sm" data-copy="http://localhost:3001/v1">Chép</button>
+            </div>
+            <p class="muted mt-sm">
+              Hoặc chuyển sang <strong>Google Gemini API</strong> và lấy key tại
+              <a href="https://aistudio.google.com" target="_blank" rel="noopener noreferrer">aistudio.google.com</a>.
+            </p>
+          </div>
+          <div class="guide-info-box">
+            <strong>🌐 Ô dán URL tải đề (cần Server Vux)</strong>
+            <p class="muted">Dán link bài đề công khai hoặc link tải thẳng <code>.pdf</code> / <code>.docx</code> từ:</p>
+            <div class="guide-tag-row">
+              <span class="chip">thuvienvatly.com</span>
+              <span class="chip">vietjack.com</span>
+              <span class="chip">tailieuhoc.vn</span>
+              <span class="chip">loigiaihay.com</span>
+              <span class="chip">hoc247.net</span>
+              <span class="chip">thi.tuyensinh247.com</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 5: Troubleshooting -->
+      <section id="xu-ly-loi" class="card guide-section">
+        <div class="card-head">
+          <h3>5. Bảng xử lý nhanh 4 lỗi thường gặp</h3>
+          <span class="badge badge-neutral">FAQ</span>
+        </div>
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead>
+              <tr>
+                <th>Hiện tượng / Lỗi</th>
+                <th>Nguyên nhân</th>
+                <th>Cách khắc phục nhanh</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Không kết nối được IP LAN (<code>192.168...</code>) từ <code>github.io</code></strong></td>
+                <td>Trình duyệt chặn <strong>Mixed Content</strong> (<code>https</code> gọi <code>http</code> nội bộ).</td>
+                <td>Mở trực tiếp <code>http://192.168.1.x:3456</code> trên thanh địa chỉ trình duyệt (hoặc dùng AntiGem Mini App).</td>
+              </tr>
+              <tr>
+                <td><strong>Link <code>.lhr.life</code> hôm trước chạy được, nay báo lỗi (502)</strong></td>
+                <td>Tunnel miễn phí tự đổi địa chỉ khi tắt máy hoặc khởi động lại server.</td>
+                <td>Chạy lại <code>pnpm run online-server</code> để lấy link mới rồi gửi lại cho học sinh (hoặc dùng Render.com để cố định).</td>
+              </tr>
+              <tr>
+                <td><strong>Nhập IP LAN nhưng không mở được trang</strong></td>
+                <td>Quên cổng <code>:3456</code> phía sau địa chỉ IP.</td>
+                <td>Thêm đúng <code>:3456</code> vào cuối địa chỉ (VD: <code>http://192.168.1.10:3456</code>).</td>
+              </tr>
+              <tr>
+                <td><strong>Đã đổi chế độ / dán link mới nhưng web vẫn chạy kiểu cũ</strong></td>
+                <td>Trình duyệt còn cache hoặc lưu trạng thái kết nối cũ.</td>
+                <td>Tải lại trang (<code>F5</code> / <code>Ctrl+R</code>), bấm lại nút <strong>⚡ Web Độc lập / 🖥️ Server Vux</strong> hoặc thử tab ẩn danh.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <div id="guideToast" class="guide-toast is-hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="./huong-dan.js"></script>
+  <script type="module" src="./ui-3d.js"></script>
+</body>
+</html>
